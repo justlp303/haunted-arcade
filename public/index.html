@@ -43,7 +43,7 @@ label{color:#e2e9ff;font-weight:750}.row{display:flex;gap:10px;flex-wrap:wrap}.r
 <script>
 (() => {
 const socket=io();const $=id=>document.getElementById(id);
-let roomCode="",playerId="",players=new Map(),keys={},yaw=0,x=3.5,y=3.5,locked=false,lastMove=0,noticeTimer;
+let roomCode="",playerId="",players=new Map(),keys={},yaw=-Math.PI/2,x=3.5,y=3.5,locked=false,lastMove=0,noticeTimer,lastFrame=0;
 const canvas=$("view"),ctx=$("view2d").getContext("2d"),threeCanvas=canvas;
 const map=[
 "111111111111111111",
@@ -107,9 +107,12 @@ const neon=(color)=>new THREE.MeshStandardMaterial({color,emissive:color,emissiv
 const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(W, H),floorMat);floorMesh.rotation.x=-Math.PI/2;floorMesh.position.set(W/2,0,H/2);floorMesh.receiveShadow=true;scene3D.add(floorMesh);
 const grid=new THREE.GridHelper(Math.max(W,H),Math.max(W,H),0x5b7caa,0x354363);grid.position.set(W/2,.012,H/2);grid.material.transparent=true;grid.material.opacity=.22;scene3D.add(grid);
 const worldGroup=new THREE.Group();scene3D.add(worldGroup);
+const solidWallMeshes=[];
+const tileWallMats={"1":wallMat,"2":mat(0x34284f,.72,.16),"3":mat(0x17384a,.68,.2),"4":mat(0x49304a,.62,.18),"5":mat(0x354332,.68,.18)};
 for(let j=0;j<H;j++)for(let i=0;i<W;i++){
- if(map[j][i]==="1"){
-  const wallMesh=new THREE.Mesh(new THREE.BoxGeometry(1,3.5,1),wallMat);wallMesh.position.set(i+.5,1.75,j+.5);wallMesh.castShadow=true;wallMesh.receiveShadow=true;worldGroup.add(wallMesh);
+ const tile=map[j][i];
+ if(tile!=="0"){
+  const wallMesh=new THREE.Mesh(new THREE.BoxGeometry(1,3.5,1),tileWallMats[tile]||wallMat);wallMesh.position.set(i+.5,1.75,j+.5);wallMesh.castShadow=true;wallMesh.receiveShadow=true;worldGroup.add(wallMesh);solidWallMeshes.push(wallMesh);
   const base=new THREE.Mesh(new THREE.BoxGeometry(1.01,.28,1.01),mat(0x11182d));base.position.set(i+.5,.14,j+.5);worldGroup.add(base);
   const cap=new THREE.Mesh(new THREE.BoxGeometry(1.015,.09,1.015),trimMat);cap.position.set(i+.5,3.47,j+.5);worldGroup.add(cap);
  }
@@ -168,18 +171,33 @@ function makeAvatar(cos={}){
  return g;
 }
 const avatarObjects=new Map();
+const cameraRaycaster=new THREE.Raycaster();
+const cameraTarget=new THREE.Vector3();
+const cameraDesired=new THREE.Vector3();
+const cameraDirection=new THREE.Vector3();
+let cameraReady=false;
 function syncAvatars(){
  const active=new Set();
  players.forEach(p=>{active.add(p.id);let entry=avatarObjects.get(p.id);
   const signature=JSON.stringify(p.cosmetics||{});
   if(!entry||entry.signature!==signature){if(entry)scene3D.remove(entry.group);entry={group:makeAvatar(p.cosmetics||{}),signature};avatarObjects.set(p.id,entry);scene3D.add(entry.group)}
-  entry.group.position.set(p.x,0,p.y);entry.group.rotation.y=-(p.angle||0);
+  entry.group.position.set(p.x,0,p.y);entry.group.rotation.y=(p.angle||0)+Math.PI/2;
  });
  for(const [id,e] of avatarObjects)if(!active.has(id)){scene3D.remove(e.group);avatarObjects.delete(id)}
 }
-function render3D(){
- camera3D.position.set(x-Math.cos(yaw)*3.5,2.35,y-Math.sin(yaw)*3.5);camera3D.lookAt(x,1.05,y);
- syncAvatars();renderer3D.render(scene3D,camera3D);
+function render3D(dt=1/60){
+  // Follow from behind the player and look into the room, not back at the avatar.
+  cameraTarget.set(x+Math.cos(yaw)*1.25,1.35,y+Math.sin(yaw)*1.25);
+  cameraDesired.set(x-Math.cos(yaw)*4.2,3.05,y-Math.sin(yaw)*4.2);
+  cameraDirection.copy(cameraDesired).sub(cameraTarget);
+  const desiredDistance=cameraDirection.length();cameraDirection.normalize();
+  cameraRaycaster.set(cameraTarget,cameraDirection);cameraRaycaster.far=desiredDistance;
+  const obstruction=cameraRaycaster.intersectObjects(solidWallMeshes,false)[0];
+  if(obstruction)cameraDesired.copy(cameraTarget).addScaledVector(cameraDirection,Math.max(0.65,obstruction.distance-.28));
+  if(!cameraReady){camera3D.position.copy(cameraDesired);cameraReady=true;}
+  else camera3D.position.lerp(cameraDesired,1-Math.exp(-10*dt));
+  camera3D.lookAt(cameraTarget);
+  syncAvatars();renderer3D.render(scene3D,camera3D);
 }
 
 function fireOrb(){effects.push({x,y,angle:yaw,life:1});socket.emit("orb",{x,y,angle:yaw})}
@@ -226,7 +244,7 @@ players.forEach(p=>{if(p.id===playerId)return;let q=project(p.x,p.y);if(q){let s
 effects=effects.filter(e=>e.life>0);effects.forEach(e=>{e.life-=.025;let rel=e.angle-yaw,sx=sw/2+Math.sin(rel)*sw*.3,sy=horizon+sh*.13;ctx.save();ctx.fillStyle=e.other?"#ff72cb":"#74f7ff";ctx.shadowBlur=25;ctx.shadowColor=ctx.fillStyle;ctx.beginPath();ctx.arc(sx,sy,4+e.life*9,0,Math.PI*2);ctx.fill();ctx.restore()});
 for(let i=0;i<10;i++){let yy=horizon+((i*79)%Math.max(1,sh-horizon)),xx=(i*211)%sw;ctx.fillStyle=i%2?"#ff60dc33":"#7bf6ff33";ctx.save();ctx.translate(xx,yy);ctx.rotate(.7);ctx.fillRect(-5,-1,10,2);ctx.restore()}
 }
-function update(t){let speed=.075,dx=0,dy=0;if(keys.w||keys.arrowup){dx+=Math.cos(yaw)*speed;dy+=Math.sin(yaw)*speed}if(keys.s||keys.arrowdown){dx-=Math.cos(yaw)*speed;dy-=Math.sin(yaw)*speed}if(keys.a||keys.arrowleft){dx+=Math.cos(yaw-Math.PI/2)*speed;dy+=Math.sin(yaw-Math.PI/2)*speed}if(keys.d||keys.arrowright){dx+=Math.cos(yaw+Math.PI/2)*speed;dy+=Math.sin(yaw+Math.PI/2)*speed}if(!wall(x+dx*2,y))x+=dx;if(!wall(x,y+dy*2))y+=dy;if(t-lastMove>70&&roomCode){socket.emit("move",{x,y,angle:yaw});lastMove=t}render3D();requestAnimationFrame(update)}
+function update(t){const dt=Math.min(.05,(t-(lastFrame||t))/1000||1/60);lastFrame=t;const speed=3.6*dt;let dx=0,dy=0;if(keys.w||keys.arrowup){dx+=Math.cos(yaw)*speed;dy+=Math.sin(yaw)*speed}if(keys.s||keys.arrowdown){dx-=Math.cos(yaw)*speed;dy-=Math.sin(yaw)*speed}if(keys.a||keys.arrowleft){dx+=Math.cos(yaw-Math.PI/2)*speed;dy+=Math.sin(yaw-Math.PI/2)*speed}if(keys.d||keys.arrowright){dx+=Math.cos(yaw+Math.PI/2)*speed;dy+=Math.sin(yaw+Math.PI/2)*speed}if(!wall(x+dx*1.5,y))x+=dx;if(!wall(x,y+dy*1.5))y+=dy;if(t-lastMove>70&&roomCode){socket.emit("move",{x,y,angle:yaw});lastMove=t}render3D(dt);requestAnimationFrame(update)}
 requestAnimationFrame(update);
 })();
 </script></body></html>
