@@ -92,7 +92,7 @@ io.on("connection", socket => {
     } });
     broadcastRoom(room.code);
     socket.emit("room-chat-history", room.messages);
-    if (room.hostId === socket.id) socket.emit("room-image-review", [...room.pendingImages.values()].map(({id,name})=>({id,name})));
+    if (room.hostId === socket.id) socket.emit("room-image-review", [...room.pendingImages.values()].map(({id,name,image})=>({id,name,image})));
   });
 
   socket.on("room-chat", (payload = {}) => {
@@ -139,7 +139,7 @@ io.on("connection", socket => {
     room.pendingImages.set(id,{id,name:p.name,image,from:socket.id,at:Date.now()});
     socket.emit("room-image-pending");
     const host = room.players.get(room.hostId);
-    if (host) io.to(host.id).emit("room-image-review",[...room.pendingImages.values()].map(({id,name})=>({id,name})));
+    if (host) io.to(host.id).emit("room-image-review",[...room.pendingImages.values()].map(({id,name,image})=>({id,name,image})));
   });
 
   socket.on("room-image-moderate", (payload = {}) => {
@@ -153,7 +153,7 @@ io.on("connection", socket => {
       io.to(room.code).emit("room-chat-message",message);
     }
     socket.emit("room-image-result",{ok:payload.approve===true});
-    socket.emit("room-image-review",[...room.pendingImages.values()].map(({id,name})=>({id,name})));
+    socket.emit("room-image-review",[...room.pendingImages.values()].map(({id,name,image})=>({id,name,image})));
   });
 
   socket.on("move", data => {
