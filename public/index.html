@@ -141,6 +141,10 @@ for(let j=2;j<H;j+=4){
  strip.position.set(W/2,3.91,j+.5);scene3D.add(strip);
 }
 const grid=new THREE.GridHelper(Math.max(W,H),Math.max(W,H),0x5b7caa,0x354363);grid.position.set(W/2,.04,H/2);grid.material.transparent=true;grid.material.opacity=.12;scene3D.add(grid);
+for(const [lx,lz,color] of [[3.5,4.5,0x5feaff],[9,4.5,0x9b76ff],[14,4.5,0xff72c9],[5,9.5,0x8b7cff],[12,9.5,0x5feaff]]){
+ const glow=new THREE.PointLight(color,1.35,7,1.8);glow.position.set(lx,3.72,lz);scene3D.add(glow);
+ const fixture=new THREE.Mesh(new THREE.BoxGeometry(1.15,.045,.16),neon(color));fixture.position.set(lx,3.92,lz);scene3D.add(fixture);
+}
 const worldGroup=new THREE.Group();scene3D.add(worldGroup);
 const solidWallMeshes=[];
 const tileWallMats={"1":wallMat,"2":mat(0x34284f,.72,.16),"3":mat(0x17384a,.68,.2),"4":mat(0x49304a,.62,.18),"5":mat(0x354332,.68,.18)};
