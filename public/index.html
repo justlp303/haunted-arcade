@@ -63,20 +63,27 @@ const map=[
 const W=map[0].length,H=map.length;
 const shop={x:9.5,y:7.5,name:"Prize Shop"};
 const cosmetics=[{id:"fishbowl",name:"Fishbowl Head",price:180,desc:"A glass aquarium helmet with a tiny swimming fish."},{id:"suit",name:"Midnight Suit",price:240,desc:"A sharp dark suit with a spectral pocket square."},{id:"star",name:"Star Aura",price:120,desc:"A floating constellation shimmer."}];
-let owned=JSON.parse(localStorage.getItem("haOwnedCosmetics")||"[]"),equipped=JSON.parse(localStorage.getItem("haEquippedCosmetics")||"{}");
+let owned=JSON.parse(localStorage.getItem("haOwnedCosmetics")||"[]"),equipped=JSON.parse(localStorage.getItem("haEquippedCosmetics")||"{}"),isOwner=false;
+function syncCosmeticState(data={}){
+ if(Array.isArray(data.ownedCosmetics))owned=[...data.ownedCosmetics];
+ if(data.cosmetics&&typeof data.cosmetics==="object")equipped={...data.cosmetics};
+ if(typeof data.isOwner==="boolean")isOwner=data.isOwner;
+ localStorage.setItem("haOwnedCosmetics",JSON.stringify(owned));
+ localStorage.setItem("haEquippedCosmetics",JSON.stringify(equipped));
+}
 
 const cabinets=[{x:3.5,y:2.5,name:"Wisp Whacker",type:"tap",color:"#6df5ff"},{x:4.5,y:8.5,name:"Memory Crypt",type:"memory",color:"#ff72cb"},{x:13.5,y:2.5,name:"Maze Runner",type:"maze",color:"#ffe58a"},{x:13.5,y:8.5,name:"Phantom Reflex",type:"reflex",color:"#a9ff8a"}];
 const wall=(a,b)=>{let xx=Math.floor(a),yy=Math.floor(b);return yy<0||yy>=H||xx<0||xx>=W||map[yy][xx]!=="0"};
 function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);if(window.haRenderer)window.haRenderer.setSize(innerWidth,innerHeight,false)}
 addEventListener("resize",()=>{resize();camera3D.aspect=innerWidth/innerHeight;camera3D.updateProjectionMatrix()});resize();
 function showNotice(t){$("notice").textContent=t;$("notice").style.display="block";clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$("notice").style.display="none",2100)}
-function join(payload){socket.emit("join-room",payload,r=>{if(!r.ok){$("lobbyError").textContent=r.error;return}roomCode=r.code;playerId=r.playerId;if(r.player){x=r.player.x;y=r.player.y;yaw=r.player.angle;cameraReady=false;}$("lobby").style.display="none";$("game").style.display="block";$("roomLabel").textContent="ROOM "+roomCode;socket.emit("equip-cosmetics",equipped);showNotice("Welcome! Find a cabinet or the Prize Shop.");canvas.requestPointerLock?.()})}
+function join(payload){socket.emit("join-room",payload,r=>{if(!r.ok){$("lobbyError").textContent=r.error;return}roomCode=r.code;playerId=r.playerId;if(r.player){x=r.player.x;y=r.player.y;yaw=r.player.angle;cameraReady=false;syncCosmeticState(r.player);}$("lobby").style.display="none";$("game").style.display="block";$("roomLabel").textContent="ROOM "+roomCode;showNotice("Welcome! Find a cabinet or the Prize Shop.");canvas.requestPointerLock?.()})}
 $("create").onclick=()=>join({name:$("name").value});
 $("private").onclick=()=>join({name:$("name").value,private:true});
 $("join").onclick=()=>join({name:$("name").value,code:$("roomCode").value});
 socket.on("connect",()=>socket.emit("list-rooms"));
 socket.on("rooms-list",list=>{$("rooms").innerHTML="";if(!list.length){$("rooms").textContent="No public rooms yet — create one!";return}list.forEach(r=>{let el=document.createElement("div");el.className="room";let t=document.createElement("span");t.textContent=r.host+" · "+r.count+"/20";let b=document.createElement("button");b.textContent="Join "+r.code;b.onclick=()=>join({name:$("name").value,code:r.code});el.append(t,b);$("rooms").append(el)})});
-socket.on("room-state",state=>{players=new Map(state.players.map(p=>[p.id,p]));$("players").textContent="Players: "+state.players.length+"/20\n"+state.players.map(p=>p.name+(p.id===playerId?" (you)":"")).join("\n");});
+socket.on("room-state",state=>{players=new Map(state.players.map(p=>[p.id,p]));const me=players.get(playerId);if(me)syncCosmeticState(me);$("players").textContent="Players: "+state.players.length+"/20\n"+state.players.map(p=>p.name+(p.id===playerId?" (you)":"")).join("\n");});
 socket.on("player-moved",p=>{let old=players.get(p.id);if(old)players.set(p.id,{...old,...p})});
 socket.on("ghost-orb",o=>{effects.push({x:o.x,y:o.y,angle:o.angle,life:1,other:true})});
 document.addEventListener("pointerlockchange",()=>locked=document.pointerLockElement===canvas);
@@ -216,9 +223,61 @@ function render3D(dt=1/60){
 
 function fireOrb(){effects.push({x,y,angle:yaw,life:1});socket.emit("orb",{x,y,angle:yaw})}
 function interact(){if($("overlay").style.display==="grid")return;let sd=Math.hypot(shop.x-x,shop.y-y),c=cabinets.map(c=>({...c,d:Math.hypot(c.x-x,c.y-y)})).sort((a,b)=>a.d-b.d)[0];if(sd<2.5&&(!c||sd<c.d))openShop();else if(c&&c.d<2.1)openMini(c);else showNotice("Find a cabinet or the glowing Prize Shop counter!")}
-function openShop(){document.exitPointerLock?.();$("overlay").style.display="grid";let p=$("miniPanel");p.innerHTML="";let h=document.createElement("h2");h.textContent="🎟️ PRIZE SHOP";p.append(h);let balance=document.createElement("p");balance.className="muted";p.append(balance);function refresh(){balance.textContent="Your arcade tickets: "+(players.get(playerId)?.score||0)}refresh();let note=document.createElement("p");note.className="muted";note.textContent="Trade tickets for cosmetics, then equip them to change how other players see your avatar.";p.append(note);
-cosmetics.forEach(item=>{let card=document.createElement("div");card.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;margin:10px 0;background:#0b1325;border:1px solid #7188a866;border-radius:12px";let info=document.createElement("div"),title=document.createElement("b"),desc=document.createElement("div");title.textContent=item.name;desc.className="muted";desc.textContent=item.desc+" · "+item.price+" tickets";info.append(title,desc);let b=document.createElement("button");b.textContent=owned.includes(item.id)?(equipped[item.id]?"Unequip":"Equip"):"Buy";b.onclick=()=>{if(!owned.includes(item.id)){let me=players.get(playerId);if((me?.score||0)<item.price){showNotice("Not enough tickets yet — play cabinets to earn more.");return}socket.emit("buy-cosmetic",item.id,r=>{if(!r?.ok){showNotice(r?.error||"Purchase failed.");return}owned.push(item.id);localStorage.setItem("haOwnedCosmetics",JSON.stringify(owned));refresh();b.textContent="Equip";showNotice(item.name+" unlocked!")})}else{equipped[item.id]=!equipped[item.id];localStorage.setItem("haEquippedCosmetics",JSON.stringify(equipped));socket.emit("equip-cosmetics",equipped);b.textContent=equipped[item.id]?"Unequip":"Equip";showNotice(item.name+(equipped[item.id]?" equipped!":" unequipped."))}};card.append(info,b);p.append(card)});
-let ch=document.createElement("h3");ch.textContent="Special redemption";p.append(ch);let row=document.createElement("div");row.className="field";let input=document.createElement("input");input.placeholder="Enter a code";input.maxLength=24;let redeem=document.createElement("button");redeem.textContent="Redeem";redeem.onclick=()=>{if(input.value.trim()==="owner*"){["fishbowl","suit"].forEach(id=>{if(!owned.includes(id))owned.push(id)});localStorage.setItem("haOwnedCosmetics",JSON.stringify(owned));equipped.fishbowl=true;equipped.suit=true;localStorage.setItem("haEquippedCosmetics",JSON.stringify(equipped));socket.emit("equip-cosmetics",equipped);showNotice("Owner reward unlocked: Fishbowl Head + Midnight Suit!");openShop()}else showNotice("That code isn't recognized.")};row.append(input,redeem);p.append(row);let close=document.createElement("button");close.textContent="Back to arcade";close.onclick=()=>{$("overlay").style.display="none";canvas.requestPointerLock?.()};p.append(close)}
+function openShop(){
+ document.exitPointerLock?.();
+ $("overlay").style.display="grid";
+ const p=$("miniPanel");p.innerHTML="";
+ const h=document.createElement("h2");h.textContent="🎟️ PRIZE SHOP";p.append(h);
+ const balance=document.createElement("p");balance.className="muted";p.append(balance);
+ const note=document.createElement("p");note.className="muted";
+ note.textContent=isOwner?"OWNER ACCOUNT · Every cosmetic is free. Unlock and equip anything.":"Trade tickets for cosmetics, then equip them to change how other players see your avatar.";
+ p.append(note);
+ function refresh(){balance.textContent="Your arcade tickets: "+(players.get(playerId)?.score||0)+(isOwner?" · OWNER":"")}
+ refresh();
+ cosmetics.forEach(item=>{
+  const card=document.createElement("div");
+  card.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;margin:10px 0;background:linear-gradient(120deg,#111b35,#1c1835);border:1px solid #8b9bcb88;border-radius:14px;box-shadow:inset 0 1px #ffffff12";
+  const info=document.createElement("div"),title=document.createElement("b"),desc=document.createElement("div");
+  title.textContent=item.name;desc.className="muted";
+  desc.textContent=item.desc+" · "+(isOwner?"FREE FOR OWNER":item.price+" tickets");
+  info.append(title,desc);
+  const b=document.createElement("button");
+  const hasItem=owned.includes(item.id);
+  b.textContent=hasItem?(equipped[item.id]?"Unequip":"Equip"):(isOwner?"Unlock free":"Buy");
+  b.onclick=()=>{
+   if(!owned.includes(item.id)){
+    socket.emit("buy-cosmetic",item.id,r=>{
+     if(!r?.ok){showNotice(r?.error||"Purchase failed.");return}
+     syncCosmeticState({ownedCosmetics:r.ownedCosmetics||[...owned,item.id]});
+     refresh();openShop();showNotice(item.name+(r.free?" unlocked for free!":" unlocked!"));
+    });
+   }else{
+    const next={...equipped,[item.id]:!equipped[item.id]};
+    socket.emit("equip-cosmetics",next,r=>{
+     if(!r?.ok){showNotice(r?.error||"Could not equip that item.");return}
+     syncCosmeticState({cosmetics:r.cosmetics,ownedCosmetics:r.ownedCosmetics});
+     openShop();showNotice(item.name+(equipped[item.id]?" equipped!":" unequipped."));
+    });
+   }
+  };
+  card.append(info,b);p.append(card);
+ });
+ const ch=document.createElement("h3");ch.textContent="Special redemption";p.append(ch);
+ const row=document.createElement("div");row.className="field";
+ const input=document.createElement("input");input.placeholder="Enter a code";input.maxLength=24;
+ const redeem=document.createElement("button");redeem.textContent="Redeem";
+ redeem.onclick=()=>{
+  socket.emit("redeem-owner-code",input.value.trim(),r=>{
+   if(!r?.ok){showNotice(r?.error||"That code isn't recognized.");return}
+   syncCosmeticState(r);showNotice("OWNER unlocked: every cosmetic is now free!");
+   openShop();
+  });
+ };
+ row.append(input,redeem);p.append(row);
+ const close=document.createElement("button");close.textContent="Back to arcade";
+ close.onclick=()=>{$("overlay").style.display="none";canvas.requestPointerLock?.()};
+ p.append(close);
+}
 function openMini(c){document.exitPointerLock?.();$("overlay").style.display="grid";let p=$("miniPanel");p.innerHTML="";let h=document.createElement("h2");h.textContent=c.name;p.append(h);let desc=document.createElement("p");desc.className="muted";desc.textContent="Play a quick arcade challenge to earn points.";p.append(desc);let close=document.createElement("button");close.textContent="Back to arcade";close.onclick=()=>{$("overlay").style.display="none";canvas.requestPointerLock?.()};p.append(close);let area=document.createElement("div");area.style.marginTop="18px";p.append(area);
 if(c.type==="tap")tapGame(area);if(c.type==="memory")memoryGame(area);if(c.type==="reflex")reflexGame(area);if(c.type==="maze")mazeGame(area)}
 function award(n){socket.emit("score",n);showNotice("+"+n+" arcade points!")}
