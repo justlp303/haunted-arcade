@@ -209,10 +209,10 @@ function makeCabinet(c){
 const cabinetMeshes=cabinets.map(makeCabinet);
 function makePrizeShop(){
  const g=new THREE.Group();g.position.set(shop.x,0,shop.y);scene3D.add(g);
- const counter=mat(0x18263d,.28,.48),glassMat=new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.19,roughness:.06,metalness:.08,clearcoat:1,side:THREE.DoubleSide});
+ const counter=mat(0x18263d,.28,.48),prizeEdge=mat(0x52617f,.3,.62),glassMat=new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.19,roughness:.06,metalness:.08,clearcoat:1,side:THREE.DoubleSide});
  addBox(g,2.65,.82,1.12,counter,0,.46,0);
  addBox(g,2.72,.1,1.18,neon(0x72efff),0,.91,0);
- addBox(g,2.6,.1,1.12,edge,0,.98,0);
+ addBox(g,2.6,.1,1.12,prizeEdge,0,.98,0);
  // Three lit display pedestals with actual collectible props.
  for(let i=0;i<3;i++){
   const px=-.78+i*.78;
@@ -230,7 +230,7 @@ function makePrizeShop(){
  const signText=new THREE.Mesh(new THREE.PlaneGeometry(1.85,.22),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
  signText.position.set(0,2.08,-.19);signText.rotation.y=Math.PI;g.add(signText);
  for(const side of [-1,1]){
-  addBox(g,.09,.72,.12,edge,side*1.28,1.42,-.38);
+  addBox(g,.09,.72,.12,prizeEdge,side*1.28,1.42,-.38);
   const light=new THREE.PointLight(side<0?0x70eaff:0xff80d6,.8,3);light.position.set(side*1.1,1.55,-.55);g.add(light);
  }
  return g;
