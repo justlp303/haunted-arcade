@@ -171,6 +171,7 @@ socket.on("room-image-review",pending=>{
  const label=document.createElement("div");label.textContent="Image review (host only)";review.append(label);
  pending.forEach(item=>{
   const line=document.createElement("div");line.textContent=item.name+" shared an image. ";
+  if(item.image){const preview=document.createElement("img");preview.src=item.image;preview.alt="Image awaiting host approval";preview.style.maxWidth="90px";preview.style.maxHeight="65px";preview.style.verticalAlign="middle";line.append(preview)}
   const approve=document.createElement("button");approve.textContent="Approve";approve.onclick=()=>socket.emit("room-image-moderate",{id:item.id,approve:true});
   const reject=document.createElement("button");reject.textContent="Reject";reject.onclick=()=>socket.emit("room-image-moderate",{id:item.id,approve:false});
   line.append(approve,reject);review.append(line);
@@ -185,7 +186,7 @@ socket.on("player-moved",p=>{let old=players.get(p.id);if(old)players.set(p.id,{
 socket.on("ghost-orb",o=>{effects.push({x:o.x,y:o.y,angle:o.angle,life:1,other:true})});
 document.addEventListener("pointerlockchange",()=>locked=document.pointerLockElement===canvas);
 document.addEventListener("mousemove",e=>{if(locked){yaw+=e.movementX*.0025;pitch=Math.max(-1.15,Math.min(1.15,pitch-e.movementY*.002))}});
-document.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==="e")interact();if(e.key==="Escape")$("overlay").style.display="none"});
+document.addEventListener("keydown",e=>{if(e.target&&["INPUT","TEXTAREA"].includes(e.target.tagName))return;keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==="e")interact();if(e.key==="Escape")$("overlay").style.display="none"});
 document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 canvas.addEventListener("click",()=>{if(!$("overlay").style.display.includes("grid")){if(!locked)canvas.requestPointerLock?.();else fireOrb()}});
 $("touch").querySelectorAll("button").forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=b.onpointerleave=()=>keys[k]=false});
