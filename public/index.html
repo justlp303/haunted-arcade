@@ -63,11 +63,12 @@ const map=[
 const W=map[0].length,H=map.length;
 const shop={x:9.5,y:7.5,name:"Prize Shop"};
 const cosmetics=[{id:"fishbowl",name:"Fishbowl Head",price:180,desc:"A glass aquarium helmet with a tiny swimming fish."},{id:"suit",name:"Midnight Suit",price:240,desc:"A sharp dark suit with a spectral pocket square."},{id:"star",name:"Star Aura",price:120,desc:"A floating constellation shimmer."}];
-let owned=JSON.parse(localStorage.getItem("haOwnedCosmetics")||"[]"),equipped=JSON.parse(localStorage.getItem("haEquippedCosmetics")||"{}"),isOwner=false;
+let owned=JSON.parse(localStorage.getItem("haOwnedCosmetics")||"[]"),equipped=JSON.parse(localStorage.getItem("haEquippedCosmetics")||"{}"),isOwner=false,ownerUnlocked=localStorage.getItem("haOwnerUnlocked")==="true";
 function syncCosmeticState(data={}){
  if(Array.isArray(data.ownedCosmetics))owned=[...data.ownedCosmetics];
  if(data.cosmetics&&typeof data.cosmetics==="object")equipped={...data.cosmetics};
  if(typeof data.isOwner==="boolean")isOwner=data.isOwner;
+ if(data.isOwner===true){ownerUnlocked=true;localStorage.setItem("haOwnerUnlocked","true")}
  localStorage.setItem("haOwnedCosmetics",JSON.stringify(owned));
  localStorage.setItem("haEquippedCosmetics",JSON.stringify(equipped));
 }
@@ -77,7 +78,7 @@ const wall=(a,b)=>{let xx=Math.floor(a),yy=Math.floor(b);return yy<0||yy>=H||xx<
 function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);if(window.haRenderer)window.haRenderer.setSize(innerWidth,innerHeight,false)}
 addEventListener("resize",()=>{resize();camera3D.aspect=innerWidth/innerHeight;camera3D.updateProjectionMatrix()});resize();
 function showNotice(t){$("notice").textContent=t;$("notice").style.display="block";clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$("notice").style.display="none",2100)}
-function join(payload){socket.emit("join-room",payload,r=>{if(!r.ok){$("lobbyError").textContent=r.error;return}roomCode=r.code;playerId=r.playerId;if(r.player){x=r.player.x;y=r.player.y;yaw=r.player.angle;cameraReady=false;syncCosmeticState(r.player);}$("lobby").style.display="none";$("game").style.display="block";$("roomLabel").textContent="ROOM "+roomCode;showNotice("Welcome! Find a cabinet or the Prize Shop.");canvas.requestPointerLock?.()})}
+function join(payload){socket.emit("join-room",payload,r=>{if(!r.ok){$("lobbyError").textContent=r.error;return}roomCode=r.code;playerId=r.playerId;if(r.player){x=r.player.x;y=r.player.y;yaw=r.player.angle;cameraReady=false;syncCosmeticState(r.player);}$("lobby").style.display="none";$("game").style.display="block";$("roomLabel").textContent="ROOM "+roomCode;if(ownerUnlocked&&!isOwner)socket.emit("redeem-owner-code","owner*",data=>{if(data?.ok)syncCosmeticState(data)});showNotice("Welcome! Find a cabinet or the Prize Shop.");canvas.requestPointerLock?.()})}
 $("create").onclick=()=>join({name:$("name").value});
 $("private").onclick=()=>join({name:$("name").value,private:true});
 $("join").onclick=()=>join({name:$("name").value,code:$("roomCode").value});
