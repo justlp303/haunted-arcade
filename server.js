@@ -68,9 +68,10 @@ io.on("connection", socket => {
     if (room.players.size >= 20) return reply({ ok: false, error: "That room is full (20 players)." });
     // Spawn only on clear floor tiles, away from the surrounding walls.
     const spawnPoints = [
-      { x: 7.5, y: 5.5 }, { x: 8.5, y: 5.5 }, { x: 9.5, y: 5.5 },
-      { x: 10.5, y: 5.5 }, { x: 7.5, y: 7.5 }, { x: 8.5, y: 7.5 },
-      { x: 10.5, y: 7.5 }, { x: 11.5, y: 7.5 }
+      { x: 10.5, y: 10.5 }, { x: 12.5, y: 10.5 },
+      { x: 10.5, y: 11.5 }, { x: 12.5, y: 11.5 },
+      { x: 11.5, y: 6.5 }, { x: 12.5, y: 6.5 },
+      { x: 10.5, y: 7.5 }, { x: 12.5, y: 7.5 }
     ];
     const spawn = spawnPoints
       .map(point => ({ ...point, crowd: [...room.players.values()].filter(other =>
