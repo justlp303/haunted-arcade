@@ -333,7 +333,7 @@ function syncAvatars(dt=1/60,localMoving=false){
   const avatarX=isLocal?x:p.x,avatarY=isLocal?y:p.y;
   const avatarAngle=isLocal?yaw:(p.angle||0);
   entry.group.position.set(avatarX,0,avatarY);
-  entry.group.rotation.y=avatarAngle-Math.PI/2;
+  entry.group.rotation.y=-avatarAngle-Math.PI/2;
   const moving=isLocal?localMoving:!!p.moving;
   if(moving)entry.phase+=dt*10;
   const swing=moving?Math.sin(entry.phase)*.62:0;
@@ -357,7 +357,7 @@ function render3D(dt=1/60,moving=false){
  // The camera is physically at eye height inside the player's head, with mouse-look pitch.
  camera3D.position.set(x,1.62+(moving?Math.abs(Math.sin(walkPhase*2))*.025:0),y);
  camera3D.rotation.order="YXZ";
- camera3D.rotation.set(pitch,yaw-Math.PI/2,0);
+ camera3D.rotation.set(pitch,-yaw-Math.PI/2,0);
  syncAvatars(dt,moving);
  renderer3D.render(scene3D,camera3D);
 }
