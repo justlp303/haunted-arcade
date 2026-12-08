@@ -23,7 +23,7 @@ function cleanName(value) {
 }
 function publicPlayers(room) {
   return [...room.players.values()].map(p => ({
-    id: p.id, name: p.name, x: p.x, y: p.y, angle: p.angle, score: p.score
+    id: p.id, name: p.name, x: p.x, y: p.y, angle: p.angle, score: p.score, cosmetics: p.cosmetics || {}
   }));
 }
 function broadcastRoom(code) {
@@ -68,7 +68,7 @@ io.on("connection", socket => {
     const player = {
       id: socket.id, name: cleanName(payload.name),
       x: 2.5 + Math.random() * 2, y: 2.5 + Math.random() * 2,
-      angle: Math.random() * Math.PI * 2, score: 0
+      angle: Math.random() * Math.PI * 2, score: 0, cosmetics: {}
     };
     room.players.set(socket.id, player);
     socket.join(room.code);
@@ -86,7 +86,7 @@ io.on("connection", socket => {
     p.x = Math.max(0, Math.min(40, x));
     p.y = Math.max(0, Math.min(40, y));
     p.angle = angle;
-    socket.to(room.code).emit("player-moved", { id: p.id, x: p.x, y: p.y, angle: p.angle });
+    socket.to(room.code).emit("player-moved", { id: p.id, x: p.x, y: p.y, angle: p.angle, cosmetics: p.cosmetics || {} });
   });
 
   socket.on("orb", data => {
@@ -108,6 +108,27 @@ io.on("connection", socket => {
     if (!Number.isFinite(n)) return;
     p.score = Math.max(0, Math.min(999999, p.score + Math.max(0, Math.min(100, Math.floor(n)))));
     broadcastRoom(room.code);
+  });
+
+
+  socket.on("equip-cosmetics", data => {
+    const room = rooms.get(socket.data.roomCode);
+    const p = room?.players.get(socket.id);
+    if (!p || !data || typeof data !== "object") return;
+    const allowed = ["fishbowl", "suit", "star"];
+    p.cosmetics = Object.fromEntries(allowed.filter(key => data[key] === true).map(key => [key, true]));
+    broadcastRoom(room.code);
+  });
+
+  socket.on("buy-cosmetic", (id, reply = () => {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    const p = room?.players.get(socket.id);
+    const prices = { fishbowl: 180, suit: 240, star: 120 };
+    if (!p || !Object.prototype.hasOwnProperty.call(prices, id)) return reply({ ok: false, error: "That item is unavailable." });
+    if (p.score < prices[id]) return reply({ ok: false, error: "Not enough arcade tickets." });
+    p.score -= prices[id];
+    broadcastRoom(room.code);
+    reply({ ok: true, score: p.score });
   });
 
   socket.on("disconnect", () => leaveRoom(socket));
