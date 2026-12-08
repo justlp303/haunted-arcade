@@ -134,7 +134,7 @@ io.on("connection", socket => {
     if (!room || !p || typeof payload.image !== "string") return;
     const image = payload.image;
     if (room.pendingImages.size >= 12) return socket.emit("room-image-result",{ok:false,error:"The host review queue is full."});
-    if (image.length > 400000 || !/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) return socket.emit("room-image-result",{ok:false,error:"Unsupported or oversized image."});
+    if (image.length > 400000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) return socket.emit("room-image-result",{ok:false,error:"Unsupported or oversized image."});
     const id = crypto.randomBytes(8).toString("hex");
     room.pendingImages.set(id,{id,name:p.name,image,from:socket.id,at:Date.now()});
     socket.emit("room-image-pending");
