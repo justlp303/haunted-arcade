@@ -78,7 +78,7 @@ function syncCosmeticState(data={}){
  localStorage.setItem("haEquippedCosmetics",JSON.stringify(equipped));
 }
 
-const cabinets=[{x:3.5,y:3.5,name:"Wisp Whacker",type:"tap",color:"#6df5ff"},{x:3.5,y:12.5,name:"Memory Crypt",type:"memory",color:"#ff72cb"},{x:19.5,y:3.5,name:"Maze Runner",type:"maze",color:"#ffe58a"},{x:19.5,y:12.5,name:"Phantom Reflex",type:"reflex",color:"#a9ff8a"}];
+const cabinets=[{x:3.5,y:3.5,name:"Wisp Whacker",type:"tap",color:"#6df5ff",rotation:-Math.PI/2},{x:3.5,y:12.5,name:"Memory Crypt",type:"memory",color:"#ff72cb",rotation:-Math.PI/2},{x:19.5,y:3.5,name:"Maze Runner",type:"maze",color:"#ffe58a",rotation:Math.PI/2},{x:19.5,y:12.5,name:"Phantom Reflex",type:"reflex",color:"#a9ff8a",rotation:Math.PI/2}];
 const wall=(a,b)=>{let xx=Math.floor(a),yy=Math.floor(b);return yy<0||yy>=H||xx<0||xx>=W||map[yy][xx]!=="0"};
 function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);if(window.haRenderer)window.haRenderer.setSize(innerWidth,innerHeight,false)}
 addEventListener("resize",()=>{resize();camera3D.aspect=innerWidth/innerHeight;camera3D.updateProjectionMatrix()});resize();
@@ -147,8 +147,8 @@ for(let j=2;j<H;j+=4){
  strip.position.set(W/2,3.91,j+.5);scene3D.add(strip);
 }
 const grid=new THREE.GridHelper(Math.max(W,H),Math.max(W,H),0x5b7caa,0x354363);grid.position.set(W/2,.04,H/2);grid.material.transparent=true;grid.material.opacity=.12;scene3D.add(grid);
-for(const [lx,lz,color] of [[3.5,4.5,0x5feaff],[9,4.5,0x9b76ff],[14,4.5,0xff72c9],[5,9.5,0x8b7cff],[12,9.5,0x5feaff]]){
- const glow=new THREE.PointLight(color,1.35,7,1.8);glow.position.set(lx,3.72,lz);scene3D.add(glow);
+for(const [lx,lz,color] of [[4,4,0x5feaff],[4,13,0xff72c9],[19,4,0xffdf80],[19,13,0x9bff8a],[11.5,6,0x9b76ff],[11.5,11,0x5feaff]]){
+ const glow=new THREE.PointLight(color,1.5,8,1.8);glow.position.set(lx,3.72,lz);scene3D.add(glow);
  const fixture=new THREE.Mesh(new THREE.BoxGeometry(1.15,.045,.16),neon(color));fixture.position.set(lx,3.92,lz);scene3D.add(fixture);
 }
 const worldGroup=new THREE.Group();scene3D.add(worldGroup);
@@ -198,7 +198,7 @@ function makeMarqueeTexture(title,accent){
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
 function makeCabinet(c){
- const g=new THREE.Group();g.position.set(c.x,0,c.y);scene3D.add(g);
+ const g=new THREE.Group();g.position.set(c.x,0,c.y);g.rotation.y=c.rotation||0;scene3D.add(g);
  const shell=mat(0x111a30,.34,.42),edge=mat(0x52617f,.3,.62),rubber=mat(0x070b16,.7,.05);
  addBox(g,1.02,2.12,.78,shell,0,1.08,0);
  addBox(g,1.08,.12,.84,edge,0,2.16,0);
@@ -270,32 +270,55 @@ function makePrizeShop(){
 const shopMesh=makePrizeShop();
 function makeAvatar(cos={}){
  const g=new THREE.Group();
- const skin=mat(0xe8bd9c),shirt=mat(cos.suit?0x172033:0x3d8395,.52,.12),pants=mat(0x111a2d),shoe=mat(0x070b15),white=mat(0xf1f4ff),gold=neon(0xffd978);
- const torso=addBox(g,.58,.72,.32,shirt,0,1.12,0);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.25,20,16),skin);head.position.y=1.72;head.castShadow=true;g.add(head);
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.255,18,12,0,Math.PI*2,0,Math.PI*.55),mat(0x202034));hair.position.y=1.78;g.add(hair);
- const limbs=[];
+ const skin=mat(0xe8bd9c,.62,0),shirt=mat(cos.suit?0x172033:0x3d8395,.52,.12),pants=mat(0x111a2d,.68,.08),shoe=mat(0x070b15,.5,.18),trim=mat(cos.suit?0xd4d9e8:0x8be9ef,.4,.22);
+ // Main body: pelvis, torso, neck and a shaped head.
+ const torso=addBox(g,.58,.68,.34,shirt,0,1.18,0);
+ const pelvis=addBox(g,.43,.25,.32,pants,0,.78,0);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.085,.1,.16,12),skin);neck.position.y=1.59;g.add(neck);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.245,24,18),skin);head.position.y=1.78;head.castShadow=true;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.252,20,14,0,Math.PI*2,0,Math.PI*.52),mat(0x202034));hair.position.y=1.82;g.add(hair);
+ const eyeMat=mat(0x11172a,.3,0),eyes=[];
  for(const side of [-1,1]){
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),shirt);arm.position.set(side*.39,1.16,0);arm.rotation.z=side*.12;arm.castShadow=true;g.add(arm);limbs.push(arm);
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,4,8),pants);leg.position.set(side*.17,.48,0);leg.castShadow=true;g.add(leg);limbs.push(leg);
-  addBox(g,.25,.13,.38,shoe,side*.17,.16,-.04);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),eyeMat);eye.position.set(side*.085,1.79,-.218);g.add(eye);eyes.push(eye);
  }
- addBox(g,.12,.43,.025,white,0,1.16,-.17);
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),skin);nose.scale.set(.7,1,.7);nose.position.set(0,1.735,-.24);g.add(nose);
+ const belt=addBox(g,.45,.07,.35,trim,0,.88,-.005);
+ const arms=[],legs=[];
+ for(const side of [-1,1]){
+  const shoulder=new THREE.Group();shoulder.position.set(side*.34,1.45,0);g.add(shoulder);
+  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.32,5,12),shirt);upper.position.y=-.22;upper.castShadow=true;shoulder.add(upper);
+  const elbow=new THREE.Group();elbow.position.y=-.43;shoulder.add(elbow);
+  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.27,5,12),skin);forearm.position.y=-.17;forearm.castShadow=true;elbow.add(forearm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),skin);hand.position.y=-.36;elbow.add(hand);
+  arms.push({shoulder,elbow,side});
+  const hip=new THREE.Group();hip.position.set(side*.16,.7,0);g.add(hip);
+  const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.125,.34,5,12),pants);thigh.position.y=-.22;thigh.castShadow=true;hip.add(thigh);
+  const knee=new THREE.Group();knee.position.y=-.43;hip.add(knee);
+  const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.32,5,12),pants);shin.position.y=-.18;shin.castShadow=true;knee.add(shin);
+  const boot=addBox(knee,.23,.14,.38,shoe,0,-.39,-.055);
+  legs.push({hip,knee,side});
+ }
+ // Chest badge and seams give the torso a readable front and silhouette.
+ addBox(g,.11,.17,.025,trim,0,1.27,-.185);
+ for(const side of [-1,1])addBox(g,.025,.4,.018,trim,side*.245,1.19,-.18);
+ const headParts=[head,hair,neck,...eyes,nose];
+ let bowl=null,halo=null;
  if(cos.fishbowl){
-  const glass=new THREE.Mesh(new THREE.SphereGeometry(.36,24,18),new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.22,roughness:.08,metalness:.05,clearcoat:1,clearcoatRoughness:.04}));glass.position.y=1.76;g.add(glass);
-  const fish=new THREE.Mesh(new THREE.SphereGeometry(.07,12,10),mat(0xffc65d));fish.scale.set(1.35,.65,.7);fish.position.set(.09,1.72,-.05);g.add(fish);
-  const tail=new THREE.Mesh(new THREE.ConeGeometry(.07,.12,3),mat(0xff9c56));tail.position.set(-.035,1.72,-.05);tail.rotation.z=Math.PI/2;g.add(tail);
+  bowl=new THREE.Mesh(new THREE.SphereGeometry(.36,28,20),new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.2,roughness:.06,metalness:.04,clearcoat:1,side:THREE.DoubleSide}));
+  bowl.position.y=1.79;g.add(bowl);
+  const water=new THREE.Mesh(new THREE.SphereGeometry(.285,20,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x47bde0,transparent:true,opacity:.2,side:THREE.DoubleSide}));
+  water.position.y=1.78;g.add(water);
+  const fish=new THREE.Mesh(new THREE.SphereGeometry(.065,14,10),mat(0xffc65d));fish.scale.set(1.35,.68,.72);fish.position.set(.08,1.78,-.05);g.add(fish);
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(.065,.11,3),mat(0xff9c56));tail.position.set(-.02,1.78,-.05);tail.rotation.z=Math.PI/2;g.add(tail);
+  headParts.push(bowl,water,fish,tail);
  }
- if(cos.star){const halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,32),neon(0xffdf80));halo.position.y=2.15;halo.rotation.x=Math.PI/2;g.add(halo)}
+ if(cos.star){halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,32),neon(0xffdf80));halo.position.y=2.18;halo.rotation.x=Math.PI/2;g.add(halo);headParts.push(halo)}
+ g.userData={arms,legs,headParts,torso,baseTorsoY:1.18};
  return g;
 }
 const avatarObjects=new Map();
-const cameraRaycaster=new THREE.Raycaster();
-const cameraTarget=new THREE.Vector3();
-const cameraDesired=new THREE.Vector3();
-const cameraDirection=new THREE.Vector3();
 let cameraReady=false;
-function syncAvatars(){
+function syncAvatars(dt=1/60,localMoving=false){
  const active=new Set();
  players.forEach(p=>{
   active.add(p.id);
@@ -303,21 +326,42 @@ function syncAvatars(){
   const signature=JSON.stringify(p.cosmetics||{});
   if(!entry||entry.signature!==signature){
    if(entry)scene3D.remove(entry.group);
-   entry={group:makeAvatar(p.cosmetics||{}),signature};
-   avatarObjects.set(p.id,entry);
-   scene3D.add(entry.group);
+   entry={group:makeAvatar(p.cosmetics||{}),signature,phase:0};
+   avatarObjects.set(p.id,entry);scene3D.add(entry.group);
   }
-  // The server intentionally broadcasts movement to other players only.
-  // Drive this browser's own 3D avatar from its live local movement values.
   const isLocal=p.id===playerId;
-  const avatarX=isLocal?x:p.x;
-  const avatarY=isLocal?y:p.y;
+  const avatarX=isLocal?x:p.x,avatarY=isLocal?y:p.y;
   const avatarAngle=isLocal?yaw:(p.angle||0);
   entry.group.position.set(avatarX,0,avatarY);
-  entry.group.rotation.y=avatarAngle+Math.PI/2;
+  entry.group.rotation.y=avatarAngle-Math.PI/2;
+  const moving=isLocal?localMoving:!!p.moving;
+  if(moving)entry.phase+=dt*10;
+  const swing=moving?Math.sin(entry.phase)*.62:0;
+  const ud=entry.group.userData;
+  ud.arms.forEach((arm,i)=>{
+   arm.shoulder.rotation.x=(i===0?1:-1)*swing;
+   arm.shoulder.rotation.z=arm.side*.08;
+   arm.elbow.rotation.x=-.12+Math.max(0,-swing)*.35;
+  });
+  ud.legs.forEach((leg,i)=>{
+   leg.hip.rotation.x=(i===0?-1:1)*swing;
+   leg.knee.rotation.x=Math.max(0,Math.sin(entry.phase+(i===0?0:Math.PI)))*.65;
+  });
+  ud.torso.position.y=ud.baseTorsoY+(moving?Math.abs(Math.sin(entry.phase*2))*.018:0);
+  // First-person view: keep the body visible below the camera, but don't render a head around the lens.
+  ud.headParts.forEach(part=>{part.visible=!isLocal});
  });
  for(const [id,e] of avatarObjects)if(!active.has(id)){scene3D.remove(e.group);avatarObjects.delete(id)}
 }
+function render3D(dt=1/60,moving=false){
+ // The camera is physically at eye height inside the player's head, with mouse-look pitch.
+ camera3D.position.set(x,1.62+(moving?Math.abs(Math.sin(walkPhase*2))*.025:0),y);
+ camera3D.rotation.order="YXZ";
+ camera3D.rotation.set(pitch,yaw-Math.PI/2,0);
+ syncAvatars(dt,moving);
+ renderer3D.render(scene3D,camera3D);
+}
+
 function render3D(dt=1/60){
   // Follow from behind the player and look into the room, not back at the avatar.
   cameraTarget.set(x+Math.cos(yaw)*1.25,1.35,y+Math.sin(yaw)*1.25);
@@ -437,12 +481,13 @@ function update(t){
  if(keys.a||keys.arrowleft){dx+=Math.cos(yaw-Math.PI/2)*speed;dy+=Math.sin(yaw-Math.PI/2)*speed}
  if(keys.d||keys.arrowright){dx+=Math.cos(yaw+Math.PI/2)*speed;dy+=Math.sin(yaw+Math.PI/2)*speed}
  const moving=Math.hypot(dx,dy)>.0001;
- // A small circular collision footprint prevents shoulders from clipping into wall corners.
- const radius=.22;
- if(!wall(x+dx+Math.sign(dx)*radius,y+Math.sign(dy)*radius))x+=dx;
- if(!wall(x+Math.sign(dx)*radius,y+dy+Math.sign(dy)*radius))y+=dy;
+ // Check four points around the player's footprint instead of only the center.
+ const radius=.2;
+ const canStand=(px,py)=>!wall(px-radius,py-radius)&&!wall(px+radius,py-radius)&&!wall(px-radius,py+radius)&&!wall(px+radius,py+radius);
+ if(canStand(x+dx,y))x+=dx;
+ if(canStand(x,y+dy))y+=dy;
  if(moving)walkPhase+=dt*10;
- if(t-lastMove>65&&roomCode){socket.emit("move",{x,y,angle:yaw});lastMove=t}
+ if(t-lastMove>65&&roomCode){socket.emit("move",{x,y,angle:yaw,moving});lastMove=t}
  render3D(dt,moving);requestAnimationFrame(update)
 }
 requestAnimationFrame(update);
