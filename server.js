@@ -62,7 +62,7 @@ io.on("connection", socket => {
     if (requested && !room) return reply({ ok: false, error: "Room not found." });
     if (!room) {
       const code = makeCode();
-      room = { code, private: !!payload.private, hostId: socket.id, players: new Map() };
+      room = { code, private: !!payload.private, hostId: socket.id, players: new Map(), messages: [], pendingImages: new Map(), chatRate: new Map() };
       rooms.set(code, room);
     }
     if (room.players.size >= 20) return reply({ ok: false, error: "That room is full (20 players)." });
@@ -91,6 +91,56 @@ io.on("connection", socket => {
       ownedCosmetics: player.ownedCosmetics, isOwner: player.isOwner
     } });
     broadcastRoom(room.code);
+    socket.emit("room-chat-history", room.messages);
+    if (room.hostId === socket.id) socket.emit("room-image-review", [...room.pendingImages.values()].map(({id,name})=>({id,name})));
+  });
+
+  socket.on("room-chat", (payload = {}) => {
+    const room = rooms.get(socket.data.roomCode), p = room?.players.get(socket.id);
+    if (!room || !p) return;
+    const now = Date.now(), prior = room.chatRate.get(socket.id) || [];
+    const recent = prior.filter(t => now - t < 8000);
+    if (recent.length >= 8) return socket.emit("room-chat-message", {name:"System",text:"Please slow down before sending another message."});
+    recent.push(now); room.chatRate.set(socket.id,recent);
+    const message = {kind:"text",name:p.name,text:String(payload.text || "").replace(/[\\u0000-\\u001f]/g," ").slice(0,400),at:now};
+    if (!message.text.trim()) return;
+    room.messages.push(message); if(room.messages.length>100) room.messages.shift();
+    io.to(room.code).emit("room-chat-message",message);
+  });
+
+  socket.on("room-emote", (payload = {}) => {
+    const room = rooms.get(socket.data.roomCode), p = room?.players.get(socket.id);
+    const allowed = ["👋","👻","😂","🎉","💖","🤪"];
+    if (!room || !p || !allowed.includes(payload.emote)) return;
+    const message = {kind:"emote",name:p.name,emote:payload.emote,at:Date.now()};
+    room.messages.push(message); if(room.messages.length>100) room.messages.shift();
+    io.to(room.code).emit("room-chat-message",message);
+  });
+
+  socket.on("room-image-submit", (payload = {}) => {
+    const room = rooms.get(socket.data.roomCode), p = room?.players.get(socket.id);
+    if (!room || !p || typeof payload.image !== "string") return;
+    const image = payload.image;
+    if (image.length > 400000 || !/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) return socket.emit("room-image-result",{ok:false,error:"Unsupported or oversized image."});
+    const id = crypto.randomBytes(8).toString("hex");
+    room.pendingImages.set(id,{id,name:p.name,image,from:socket.id,at:Date.now()});
+    socket.emit("room-image-pending");
+    const host = room.players.get(room.hostId);
+    if (host) io.to(host.id).emit("room-image-review",[...room.pendingImages.values()].map(({id,name})=>({id,name})));
+  });
+
+  socket.on("room-image-moderate", (payload = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.id || typeof payload.id !== "string") return;
+    const item = room.pendingImages.get(payload.id); if (!item) return;
+    room.pendingImages.delete(payload.id);
+    if (payload.approve === true) {
+      const message = {kind:"image",name:item.name,image:item.image,at:Date.now()};
+      room.messages.push(message); if(room.messages.length>100) room.messages.shift();
+      io.to(room.code).emit("room-chat-message",message);
+    }
+    socket.emit("room-image-result",{ok:payload.approve===true});
+    socket.emit("room-image-review",[...room.pendingImages.values()].map(({id,name})=>({id,name})));
   });
 
   socket.on("move", data => {
