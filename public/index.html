@@ -167,32 +167,72 @@ for(let j=0;j<H;j++)for(let i=0;i<W;i++){
 function addBox(parent,w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function makeCabinet(c){
  const g=new THREE.Group();g.position.set(c.x,0,c.y);scene3D.add(g);
- addBox(g,.94,2.15,.72,mat(0x141b30,.42,.35),0,1.08,0);
- addBox(g,1.02,.17,.8,mat(0x293753,.38,.35),0,2.2,0);
- addBox(g,.79,.5,.055,mat(0x030817,.2,.1),0,1.63,-.38);
- const screen=new THREE.Mesh(new THREE.PlaneGeometry(.72,.42),new THREE.MeshBasicMaterial({color:c.color}));screen.position.set(0,1.64,-.345);g.add(screen);
- const screenGlow=new THREE.PointLight(c.color,1.2,3);screenGlow.position.set(0,1.55,-.1);g.add(screenGlow);
- addBox(g,.82,.34,.23,mat(0x303d58,.45,.3),0,1.23,-.05).rotation.x=-.16;
- const stick=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.22,10),mat(0x0a1020,.25,.3));stick.position.set(-.22,1.39,-.06);g.add(stick);
- const knob=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),neon(c.color));knob.position.set(-.22,1.51,-.06);g.add(knob);
- [0,.16,.32].forEach((xx,i)=>{const b=new THREE.Mesh(new THREE.SphereGeometry(.055,14,10),neon([0xff72cb,0xffdc8a,0x8df4ee][i]));b.position.set(xx,1.38,-.12);g.add(b)});
- addBox(g,.17,.1,.035,mat(0x9cacc8,.3,.65),.27,.78,-.373);
- for(let k=0;k<6;k++){const slot=addBox(g,.035,.018,.02,mat(0x8999b8),-.25+k*.09,.52,-.373)}
- const sideGlow=new THREE.Mesh(new THREE.BoxGeometry(.035,1.65,.04),neon(c.color));sideGlow.position.set(.49,1.1,-.02);g.add(sideGlow);
- for(const xx of [-.32,.32])addBox(g,.16,.18,.18,darkMat,xx,.09,0);
- const marquee=addBox(g,.76,.23,.08,neon(c.color),0,2.05,-.39);
- const label=new THREE.Mesh(new THREE.PlaneGeometry(.7,.13),new THREE.MeshBasicMaterial({color:0xffffff}));label.position.set(0,2.05,-.435);g.add(label);
+ const shell=mat(0x111a30,.34,.42),edge=mat(0x52617f,.3,.62),rubber=mat(0x070b16,.7,.05);
+ addBox(g,1.02,2.12,.78,shell,0,1.08,0);
+ addBox(g,1.08,.12,.84,edge,0,2.16,0);
+ addBox(g,.94,.12,.8,rubber,0,.08,0);
+ // Raised side armor and corner rails make the cabinet look manufactured.
+ for(const side of [-1,1]){
+  addBox(g,.075,1.86,.82,edge,side*.49,1.08,0);
+  addBox(g,.035,1.62,.035,neon(c.color),side*.535,1.16,-.12);
+  addBox(g,.13,.12,.2,rubber,side*.34,.04,0);
+ }
+ // Deep screen bezel, inset glass, and a lit marquee.
+ addBox(g,.88,.65,.11,edge,0,1.68,-.405);
+ addBox(g,.78,.54,.035,mat(0x030817,.16,.3),0,1.69,-.478);
+ const screen=new THREE.Mesh(new THREE.PlaneGeometry(.72,.46),new THREE.MeshBasicMaterial({color:c.color}));
+ screen.position.set(0,1.69,-.499);screen.rotation.y=Math.PI;g.add(screen);
+ const glass=new THREE.Mesh(new THREE.PlaneGeometry(.75,.49),new THREE.MeshPhysicalMaterial({color:0xb6eaff,transparent:true,opacity:.12,roughness:.08,clearcoat:1,side:THREE.DoubleSide}));
+ glass.position.set(0,1.69,-.503);glass.rotation.y=Math.PI;g.add(glass);
+ const screenGlow=new THREE.PointLight(c.color,1.6,4);screenGlow.position.set(0,1.62,-.72);g.add(screenGlow);
+ addBox(g,.82,.28,.24,mat(0x303d58,.36,.38),0,1.22,-.29).rotation.x=-.16;
+ const stick=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,.2,12),edge);stick.position.set(-.23,1.39,-.4);g.add(stick);
+ const knob=new THREE.Mesh(new THREE.SphereGeometry(.075,18,14),neon(c.color));knob.position.set(-.23,1.5,-.4);g.add(knob);
+ [0,.17,.34].forEach((xx,i)=>{
+  const b=new THREE.Mesh(new THREE.SphereGeometry(.055,16,12),neon([0xff72cb,0xffdc8a,0x8df4ee][i]));
+  b.position.set(xx,1.39,-.43);g.add(b);
+ });
+ // Coin slot, speaker ports, and lower ventilation.
+ addBox(g,.18,.085,.025,edge,.28,.83,-.405);
+ addBox(g,.105,.012,.012,rubber,.28,.83,-.423);
+ for(let row=0;row<3;row++)for(let col=0;col<5;col++){
+  const port=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),edge);
+  port.position.set(-.28+col*.07,.62+row*.055,-.405);g.add(port);
+ }
+ for(let k=0;k<6;k++)addBox(g,.035,.018,.025,edge,-.24+k*.095,.34,-.405);
+ addBox(g,.82,.24,.09,neon(c.color),0,2.02,-.42);
+ const marqueeLabel=new THREE.Mesh(new THREE.PlaneGeometry(.72,.14),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+ marqueeLabel.position.set(0,2.02,-.47);marqueeLabel.rotation.y=Math.PI;g.add(marqueeLabel);
+ for(const xx of [-.34,.34])addBox(g,.17,.18,.2,rubber,xx,.09,.02);
  return g;
 }
 const cabinetMeshes=cabinets.map(makeCabinet);
 function makePrizeShop(){
  const g=new THREE.Group();g.position.set(shop.x,0,shop.y);scene3D.add(g);
- addBox(g,2.5,.85,1.05,mat(0x273951,.32,.3),0,.48,0);
- addBox(g,2.42,.65,.035,mat(0x91eaff,.18,.1,0x246b88,.6),0,1.22,-.49);
- addBox(g,2.55,.09,1.1,neon(0x72efff),0,.94,0);
- addBox(g,2.55,.13,1.12,mat(0x11182b,.3,.5),0,1.61,0);
- for(let i=0;i<4;i++){const orb=new THREE.Mesh(new THREE.SphereGeometry(.16,18,14),neon([0xff8bca,0xffdf87,0x8df4ee,0xb99cff][i]));orb.position.set(-.8+i*.53,1.28,-.12);g.add(orb)}
- const sign=addBox(g,1.6,.35,.12,neon(0x71f6ff),0,2.05,-.15);
+ const counter=mat(0x18263d,.28,.48),glassMat=new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.19,roughness:.06,metalness:.08,clearcoat:1,side:THREE.DoubleSide});
+ addBox(g,2.65,.82,1.12,counter,0,.46,0);
+ addBox(g,2.72,.1,1.18,neon(0x72efff),0,.91,0);
+ addBox(g,2.6,.1,1.12,edge,0,.98,0);
+ // Three lit display pedestals with actual collectible props.
+ for(let i=0;i<3;i++){
+  const px=-.78+i*.78;
+  addBox(g,.58,.18,.52,mat(0x0a1328,.3,.55),px,1.13,-.2);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.23,.018,8,28),neon([0x8defff,0xff8bca,0xffdf87][i]));
+  ring.position.set(px,1.25,-.2);ring.rotation.x=Math.PI/2;g.add(ring);
+ }
+ const bowl=new THREE.Mesh(new THREE.SphereGeometry(.22,24,18),glassMat);bowl.position.set(-.78,1.48,-.2);g.add(bowl);
+ const fish=new THREE.Mesh(new THREE.SphereGeometry(.055,14,10),mat(0xffc65d));fish.scale.set(1.4,.7,.65);fish.position.set(-.78,1.46,-.2);g.add(fish);
+ const tail=new THREE.Mesh(new THREE.ConeGeometry(.045,.09,3),mat(0xff8b58));tail.position.set(-.86,1.46,-.2);tail.rotation.z=-Math.PI/2;g.add(tail);
+ const suitBody=addBox(g,.25,.34,.13,mat(0x1b2945,.36,.22),0,1.48,-.2);
+ const suitLapel=addBox(g,.08,.22,.025,mat(0xc6d5ef,.4,.25),-.045,1.5,-.28);suitLapel.rotation.z=-.28;
+ const star=new THREE.Mesh(new THREE.TorusGeometry(.2,.022,8,28),neon(0xffdf80));star.position.set(.78,1.49,-.2);star.rotation.x=Math.PI/2;g.add(star);
+ const sign=addBox(g,2.15,.34,.12,neon(0x71f6ff),0,2.08,-.12);
+ const signText=new THREE.Mesh(new THREE.PlaneGeometry(1.85,.22),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+ signText.position.set(0,2.08,-.19);signText.rotation.y=Math.PI;g.add(signText);
+ for(const side of [-1,1]){
+  addBox(g,.09,.72,.12,edge,side*1.28,1.42,-.38);
+  const light=new THREE.PointLight(side<0?0x70eaff:0xff80d6,.8,3);light.position.set(side*1.1,1.55,-.55);g.add(light);
+ }
  return g;
 }
 const shopMesh=makePrizeShop();
