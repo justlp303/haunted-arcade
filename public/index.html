@@ -165,6 +165,28 @@ for(let j=0;j<H;j++)for(let i=0;i<W;i++){
  }
 }
 function addBox(parent,w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function makeArcadeTexture(title,accent,smallLabel="MIDNIGHT ARCADE"){
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=320;
+ const g=canvas.getContext("2d");
+ const grad=g.createLinearGradient(0,0,512,320);grad.addColorStop(0,"#111a35");grad.addColorStop(.55,"#101026");grad.addColorStop(1,"#241333");
+ g.fillStyle=grad;g.fillRect(0,0,512,320);
+ g.fillStyle=accent;g.globalAlpha=.18;g.beginPath();g.arc(256,168,115,0,Math.PI*2);g.fill();g.globalAlpha=1;
+ g.strokeStyle=accent;g.lineWidth=7;g.shadowColor=accent;g.shadowBlur=22;g.strokeRect(16,16,480,288);g.shadowBlur=0;
+ g.textAlign="center";g.fillStyle="#a9bad9";g.font="bold 20px Arial";g.fillText(smallLabel,256,55);
+ g.fillStyle="#ffffff";g.shadowColor=accent;g.shadowBlur=18;g.font="900 43px Arial";g.fillText(title.toUpperCase(),256,112);g.shadowBlur=0;
+ // A simple stylized ghost mascot makes each cabinet screen look like a real game attract screen.
+ g.fillStyle=accent;g.beginPath();g.arc(256,205,48,Math.PI,0);g.lineTo(304,250);g.lineTo(280,237);g.lineTo(256,250);g.lineTo(232,237);g.lineTo(208,250);g.closePath();g.fill();
+ g.fillStyle="#101326";g.beginPath();g.arc(240,201,6,0,Math.PI*2);g.arc(272,201,6,0,Math.PI*2);g.fill();
+ g.fillStyle="#e8f5ff";g.font="bold 15px Arial";g.fillText("PRESS E TO PLAY",256,285);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
+function makeMarqueeTexture(title,accent){
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;
+ const g=canvas.getContext("2d");g.fillStyle="#080d1b";g.fillRect(0,0,512,128);
+ g.strokeStyle=accent;g.lineWidth=8;g.strokeRect(5,5,502,118);
+ g.textAlign="center";g.textBaseline="middle";g.font="900 48px Arial";g.fillStyle="#ffffff";g.shadowColor=accent;g.shadowBlur=20;g.fillText(title.toUpperCase(),256,66);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
 function makeCabinet(c){
  const g=new THREE.Group();g.position.set(c.x,0,c.y);scene3D.add(g);
  const shell=mat(0x111a30,.34,.42),edge=mat(0x52617f,.3,.62),rubber=mat(0x070b16,.7,.05);
@@ -180,7 +202,7 @@ function makeCabinet(c){
  // Deep screen bezel, inset glass, and a lit marquee.
  addBox(g,.88,.65,.11,edge,0,1.68,-.405);
  addBox(g,.78,.54,.035,mat(0x030817,.16,.3),0,1.69,-.478);
- const screen=new THREE.Mesh(new THREE.PlaneGeometry(.72,.46),new THREE.MeshBasicMaterial({color:c.color}));
+ const screen=new THREE.Mesh(new THREE.PlaneGeometry(.72,.46),new THREE.MeshBasicMaterial({map:makeArcadeTexture(c.name,c.color),side:THREE.DoubleSide}));
  screen.position.set(0,1.69,-.499);screen.rotation.y=Math.PI;g.add(screen);
  const glass=new THREE.Mesh(new THREE.PlaneGeometry(.75,.49),new THREE.MeshPhysicalMaterial({color:0xb6eaff,transparent:true,opacity:.12,roughness:.08,clearcoat:1,side:THREE.DoubleSide}));
  glass.position.set(0,1.69,-.503);glass.rotation.y=Math.PI;g.add(glass);
@@ -201,7 +223,7 @@ function makeCabinet(c){
  }
  for(let k=0;k<6;k++)addBox(g,.035,.018,.025,edge,-.24+k*.095,.34,-.405);
  addBox(g,.82,.24,.09,neon(c.color),0,2.02,-.42);
- const marqueeLabel=new THREE.Mesh(new THREE.PlaneGeometry(.72,.14),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+ const marqueeLabel=new THREE.Mesh(new THREE.PlaneGeometry(.72,.14),new THREE.MeshBasicMaterial({map:makeMarqueeTexture(c.name,c.color),side:THREE.DoubleSide}));
  marqueeLabel.position.set(0,2.02,-.47);marqueeLabel.rotation.y=Math.PI;g.add(marqueeLabel);
  for(const xx of [-.34,.34])addBox(g,.17,.18,.2,rubber,xx,.09,.02);
  return g;
@@ -227,7 +249,7 @@ function makePrizeShop(){
  const suitLapel=addBox(g,.08,.22,.025,mat(0xc6d5ef,.4,.25),-.045,1.5,-.28);suitLapel.rotation.z=-.28;
  const star=new THREE.Mesh(new THREE.TorusGeometry(.2,.022,8,28),neon(0xffdf80));star.position.set(.78,1.49,-.2);star.rotation.x=Math.PI/2;g.add(star);
  const sign=addBox(g,2.15,.34,.12,neon(0x71f6ff),0,2.08,-.12);
- const signText=new THREE.Mesh(new THREE.PlaneGeometry(1.85,.22),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+ const signText=new THREE.Mesh(new THREE.PlaneGeometry(1.85,.22),new THREE.MeshBasicMaterial({map:makeMarqueeTexture("PRIZE SHOP","#71f6ff"),side:THREE.DoubleSide}));
  signText.position.set(0,2.08,-.19);signText.rotation.y=Math.PI;g.add(signText);
  for(const side of [-1,1]){
   addBox(g,.09,.72,.12,prizeEdge,side*1.28,1.42,-.38);
