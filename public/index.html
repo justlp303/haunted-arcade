@@ -70,7 +70,7 @@ const wall=(a,b)=>{let xx=Math.floor(a),yy=Math.floor(b);return yy<0||yy>=H||xx<
 function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);if(window.haRenderer)window.haRenderer.setSize(innerWidth,innerHeight,false)}
 addEventListener("resize",()=>{resize();camera3D.aspect=innerWidth/innerHeight;camera3D.updateProjectionMatrix()});resize();
 function showNotice(t){$("notice").textContent=t;$("notice").style.display="block";clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$("notice").style.display="none",2100)}
-function join(payload){socket.emit("join-room",payload,r=>{if(!r.ok){$("lobbyError").textContent=r.error;return}roomCode=r.code;playerId=r.playerId;$("lobby").style.display="none";$("game").style.display="block";$("roomLabel").textContent="ROOM "+roomCode;socket.emit("equip-cosmetics",equipped);showNotice("Welcome! Find a cabinet or the Prize Shop.");canvas.requestPointerLock?.()})}
+function join(payload){socket.emit("join-room",payload,r=>{if(!r.ok){$("lobbyError").textContent=r.error;return}roomCode=r.code;playerId=r.playerId;if(r.player){x=r.player.x;y=r.player.y;yaw=r.player.angle;cameraReady=false;}$("lobby").style.display="none";$("game").style.display="block";$("roomLabel").textContent="ROOM "+roomCode;socket.emit("equip-cosmetics",equipped);showNotice("Welcome! Find a cabinet or the Prize Shop.");canvas.requestPointerLock?.()})}
 $("create").onclick=()=>join({name:$("name").value});
 $("private").onclick=()=>join({name:$("name").value,private:true});
 $("join").onclick=()=>join({name:$("name").value,code:$("roomCode").value});
