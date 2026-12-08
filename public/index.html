@@ -43,25 +43,30 @@ label{color:#e2e9ff;font-weight:750}.row{display:flex;gap:10px;flex-wrap:wrap}.r
 <script>
 (() => {
 const socket=io();const $=id=>document.getElementById(id);
-let roomCode="",playerId="",players=new Map(),keys={},yaw=-Math.PI/2,x=3.5,y=3.5,locked=false,lastMove=0,noticeTimer,lastFrame=0;
+let roomCode="",playerId="",players=new Map(),keys={},yaw=-Math.PI/2,pitch=0,x=11.5,y=10.5,locked=false,lastMove=0,noticeTimer,lastFrame=0,walkPhase=0;
 const canvas=$("view"),ctx=$("view2d").getContext("2d"),threeCanvas=canvas;
 const map=[
-"111111111111111111",
-"100000000000000001",
-"102220000033300001",
-"100020000000300001",
-"100020000000300001",
-"100000000000000001",
-"111011111011101111",
-"100000000000000001",
-"100440000000550001",
-"100040000000500001",
-"100040000000500001",
-"100000000000000001",
-"111111111111111111"
+"111111111111111111111111",
+"100000003000000400000001",
+"100000003000000400000001",
+"100000003000000400000001",
+"100000003330033400000001",
+"100000000000000000000001",
+"100000000000000000000001",
+"100000003000000400000001",
+"122202223000000455505551",
+"100000003000000400000001",
+"100000003000000400000001",
+"100000000000000000000001",
+"100000000000000000000001",
+"100000003440044400000001",
+"100000003000000400000001",
+"100000003000000400000001",
+"100000003000000400000001",
+"111111111111111111111111"
 ];
 const W=map[0].length,H=map.length;
-const shop={x:9.5,y:7.5,name:"Prize Shop"};
+const shop={x:11.5,y:8.5,name:"Prize Shop"};
 const cosmetics=[{id:"fishbowl",name:"Fishbowl Head",price:180,desc:"A glass aquarium helmet with a tiny swimming fish."},{id:"suit",name:"Midnight Suit",price:240,desc:"A sharp dark suit with a spectral pocket square."},{id:"star",name:"Star Aura",price:120,desc:"A floating constellation shimmer."}];
 let owned=JSON.parse(localStorage.getItem("haOwnedCosmetics")||"[]"),equipped=JSON.parse(localStorage.getItem("haEquippedCosmetics")||"{}"),isOwner=false,ownerUnlocked=localStorage.getItem("haOwnerUnlocked")==="true";
 function syncCosmeticState(data={}){
@@ -73,7 +78,7 @@ function syncCosmeticState(data={}){
  localStorage.setItem("haEquippedCosmetics",JSON.stringify(equipped));
 }
 
-const cabinets=[{x:3.5,y:2.5,name:"Wisp Whacker",type:"tap",color:"#6df5ff"},{x:4.5,y:8.5,name:"Memory Crypt",type:"memory",color:"#ff72cb"},{x:13.5,y:2.5,name:"Maze Runner",type:"maze",color:"#ffe58a"},{x:13.5,y:8.5,name:"Phantom Reflex",type:"reflex",color:"#a9ff8a"}];
+const cabinets=[{x:3.5,y:3.5,name:"Wisp Whacker",type:"tap",color:"#6df5ff"},{x:3.5,y:12.5,name:"Memory Crypt",type:"memory",color:"#ff72cb"},{x:19.5,y:3.5,name:"Maze Runner",type:"maze",color:"#ffe58a"},{x:19.5,y:12.5,name:"Phantom Reflex",type:"reflex",color:"#a9ff8a"}];
 const wall=(a,b)=>{let xx=Math.floor(a),yy=Math.floor(b);return yy<0||yy>=H||xx<0||xx>=W||map[yy][xx]!=="0"};
 function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);if(window.haRenderer)window.haRenderer.setSize(innerWidth,innerHeight,false)}
 addEventListener("resize",()=>{resize();camera3D.aspect=innerWidth/innerHeight;camera3D.updateProjectionMatrix()});resize();
@@ -88,7 +93,7 @@ socket.on("room-state",state=>{players=new Map(state.players.map(p=>[p.id,p]));c
 socket.on("player-moved",p=>{let old=players.get(p.id);if(old)players.set(p.id,{...old,...p})});
 socket.on("ghost-orb",o=>{effects.push({x:o.x,y:o.y,angle:o.angle,life:1,other:true})});
 document.addEventListener("pointerlockchange",()=>locked=document.pointerLockElement===canvas);
-document.addEventListener("mousemove",e=>{if(locked)yaw+=e.movementX*.0025});
+document.addEventListener("mousemove",e=>{if(locked){yaw+=e.movementX*.0025;pitch=Math.max(-1.15,Math.min(1.15,pitch-e.movementY*.002))}});
 document.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==="e")interact();if(e.key==="Escape")$("overlay").style.display="none"});
 document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 canvas.addEventListener("click",()=>{if(!$("overlay").style.display.includes("grid")){if(!locked)canvas.requestPointerLock?.();else fireOrb()}});
@@ -424,7 +429,22 @@ players.forEach(p=>{if(p.id===playerId)return;let q=project(p.x,p.y);if(q){let s
 effects=effects.filter(e=>e.life>0);effects.forEach(e=>{e.life-=.025;let rel=e.angle-yaw,sx=sw/2+Math.sin(rel)*sw*.3,sy=horizon+sh*.13;ctx.save();ctx.fillStyle=e.other?"#ff72cb":"#74f7ff";ctx.shadowBlur=25;ctx.shadowColor=ctx.fillStyle;ctx.beginPath();ctx.arc(sx,sy,4+e.life*9,0,Math.PI*2);ctx.fill();ctx.restore()});
 for(let i=0;i<10;i++){let yy=horizon+((i*79)%Math.max(1,sh-horizon)),xx=(i*211)%sw;ctx.fillStyle=i%2?"#ff60dc33":"#7bf6ff33";ctx.save();ctx.translate(xx,yy);ctx.rotate(.7);ctx.fillRect(-5,-1,10,2);ctx.restore()}
 }
-function update(t){const dt=Math.min(.05,(t-(lastFrame||t))/1000||1/60);lastFrame=t;const speed=3.6*dt;let dx=0,dy=0;if(keys.w||keys.arrowup){dx+=Math.cos(yaw)*speed;dy+=Math.sin(yaw)*speed}if(keys.s||keys.arrowdown){dx-=Math.cos(yaw)*speed;dy-=Math.sin(yaw)*speed}if(keys.a||keys.arrowleft){dx+=Math.cos(yaw-Math.PI/2)*speed;dy+=Math.sin(yaw-Math.PI/2)*speed}if(keys.d||keys.arrowright){dx+=Math.cos(yaw+Math.PI/2)*speed;dy+=Math.sin(yaw+Math.PI/2)*speed}if(!wall(x+dx*1.5,y))x+=dx;if(!wall(x,y+dy*1.5))y+=dy;if(t-lastMove>70&&roomCode){socket.emit("move",{x,y,angle:yaw});lastMove=t}render3D(dt);requestAnimationFrame(update)}
+function update(t){
+ const dt=Math.min(.05,(t-(lastFrame||t))/1000||1/60);lastFrame=t;
+ const speed=3.7*dt;let dx=0,dy=0;
+ if(keys.w||keys.arrowup){dx+=Math.cos(yaw)*speed;dy+=Math.sin(yaw)*speed}
+ if(keys.s||keys.arrowdown){dx-=Math.cos(yaw)*speed;dy-=Math.sin(yaw)*speed}
+ if(keys.a||keys.arrowleft){dx+=Math.cos(yaw-Math.PI/2)*speed;dy+=Math.sin(yaw-Math.PI/2)*speed}
+ if(keys.d||keys.arrowright){dx+=Math.cos(yaw+Math.PI/2)*speed;dy+=Math.sin(yaw+Math.PI/2)*speed}
+ const moving=Math.hypot(dx,dy)>.0001;
+ // A small circular collision footprint prevents shoulders from clipping into wall corners.
+ const radius=.22;
+ if(!wall(x+dx+Math.sign(dx)*radius,y+Math.sign(dy)*radius))x+=dx;
+ if(!wall(x+Math.sign(dx)*radius,y+dy+Math.sign(dy)*radius))y+=dy;
+ if(moving)walkPhase+=dt*10;
+ if(t-lastMove>65&&roomCode){socket.emit("move",{x,y,angle:yaw});lastMove=t}
+ render3D(dt,moving);requestAnimationFrame(update)
+}
 requestAnimationFrame(update);
 })();
 </script></body></html>
