@@ -112,7 +112,35 @@ function mat(color,rough=.65,metal=0,emissive=0x000000,intensity=0){return new T
 const floorMat=mat(0x171d35,.72,.12),wallMat=mat(0x252b48,.82,.08),trimMat=mat(0x66739b,.42,.35),darkMat=mat(0x080d1d,.4,.25);
 const neon=(color)=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.7,roughness:.28});
 const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(W, H),floorMat);floorMesh.rotation.x=-Math.PI/2;floorMesh.position.set(W/2,0,H/2);floorMesh.receiveShadow=true;scene3D.add(floorMesh);
-const grid=new THREE.GridHelper(Math.max(W,H),Math.max(W,H),0x5b7caa,0x354363);grid.position.set(W/2,.012,H/2);grid.material.transparent=true;grid.material.opacity=.22;scene3D.add(grid);
+// Individual inset floor slabs make the arcade read as a built interior, not a flat test map.
+const floorTileMats=[
+ mat(0x202943,.48,.22),mat(0x171f38,.52,.18),
+ mat(0x25223f,.5,.2),mat(0x192b3b,.46,.22)
+];
+for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+ if(map[j][i]!=="0")continue;
+ const tile=new THREE.Mesh(new THREE.BoxGeometry(.965,.035,.965),floorTileMats[(i*3+j*5)%floorTileMats.length]);
+ tile.position.set(i+.5,.012,j+.5);tile.receiveShadow=true;scene3D.add(tile);
+ if((i+j)%5===0){
+  const inset=new THREE.Mesh(new THREE.BoxGeometry(.72,.008,.018),neon((i+j)%2?0x315f88:0x593c78));
+  inset.position.set(i+.5,.034,j+.5);scene3D.add(inset);
+ }
+}
+// A dark ceiling and overhead ribs turn the open test arena into an enclosed arcade.
+const ceilingMat=mat(0x0c1225,.86,.12);
+const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(W,H),ceilingMat);
+ceiling.rotation.x=Math.PI/2;ceiling.position.set(W/2,4.05,H/2);scene3D.add(ceiling);
+const ceilingRibMat=mat(0x202b49,.42,.38);
+for(let i=1;i<W;i+=3){
+ const rib=new THREE.Mesh(new THREE.BoxGeometry(.09,.12,H),ceilingRibMat);
+ rib.position.set(i,3.96,H/2);scene3D.add(rib);
+}
+const ceilingGlow=neon(0x405caa);
+for(let j=2;j<H;j+=4){
+ const strip=new THREE.Mesh(new THREE.BoxGeometry(W-.8,.025,.035),ceilingGlow);
+ strip.position.set(W/2,3.91,j+.5);scene3D.add(strip);
+}
+const grid=new THREE.GridHelper(Math.max(W,H),Math.max(W,H),0x5b7caa,0x354363);grid.position.set(W/2,.04,H/2);grid.material.transparent=true;grid.material.opacity=.12;scene3D.add(grid);
 const worldGroup=new THREE.Group();scene3D.add(worldGroup);
 const solidWallMeshes=[];
 const tileWallMats={"1":wallMat,"2":mat(0x34284f,.72,.16),"3":mat(0x17384a,.68,.2),"4":mat(0x49304a,.62,.18),"5":mat(0x354332,.68,.18)};
@@ -122,6 +150,18 @@ for(let j=0;j<H;j++)for(let i=0;i<W;i++){
   const wallMesh=new THREE.Mesh(new THREE.BoxGeometry(1,3.5,1),tileWallMats[tile]||wallMat);wallMesh.position.set(i+.5,1.75,j+.5);wallMesh.castShadow=true;wallMesh.receiveShadow=true;worldGroup.add(wallMesh);solidWallMeshes.push(wallMesh);
   const base=new THREE.Mesh(new THREE.BoxGeometry(1.01,.28,1.01),mat(0x11182d));base.position.set(i+.5,.14,j+.5);worldGroup.add(base);
   const cap=new THREE.Mesh(new THREE.BoxGeometry(1.015,.09,1.015),trimMat);cap.position.set(i+.5,3.47,j+.5);worldGroup.add(cap);
+  // Add recessed luminous panels only on wall faces that border walkable floor.
+  const panelMat=mat(tile==="2"?0x49335f:tile==="3"?0x20566a:tile==="4"?0x633d63:0x34415f,.58,.28);
+  const face=(px,py,pz,rx,ry)=>{
+   const panel=new THREE.Mesh(new THREE.PlaneGeometry(.72,1.72),panelMat);
+   panel.position.set(px,py,pz);panel.rotation.set(rx,ry,0);worldGroup.add(panel);
+   const lightbar=new THREE.Mesh(new THREE.BoxGeometry(.035,1.48,.035),neon(tile==="3"?0x55dfff:tile==="4"?0xff78ce:0x8e83ff));
+   lightbar.position.set(px-.31,py,pz);worldGroup.add(lightbar);
+  };
+  if(j+1<H&&map[j+1][i]==="0")face(i+.5,1.85,j+1-.012,0,0);
+  if(j-1>=0&&map[j-1][i]==="0")face(i+.5,1.85,j+.012,0,Math.PI);
+  if(i+1<W&&map[j][i+1]==="0")face(i+1-.012,1.85,j+.5,0,Math.PI/2);
+  if(i-1>=0&&map[j][i-1]==="0")face(i+.012,1.85,j+.5,0,-Math.PI/2);
  }
 }
 function addBox(parent,w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
