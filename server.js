@@ -43,7 +43,11 @@ function leaveRoom(socket) {
   socket.data.roomCode = null;
   if (!room) return;
   room.players.delete(socket.id);
-  if (room.hostId === socket.id) room.hostId = room.players.keys().next().value || null;
+  if (room.hostId === socket.id) {
+    room.hostId = room.players.keys().next().value || null;
+    const nextHost = room.hostId;
+    if (nextHost) io.to(nextHost).emit("room-image-review", [...room.pendingImages.values()].map(({id,name,image})=>({id,name,image})));
+  }
   if (room.players.size === 0) rooms.delete(code);
   else broadcastRoom(code);
 }
@@ -122,7 +126,7 @@ io.on("connection", socket => {
   socket.on("room-emote", (payload = {}) => {
     const room = rooms.get(socket.data.roomCode), p = room?.players.get(socket.id);
     const allowed = {wave:["👋","wave"],ghost:["👻","ghost"],laugh:["😂","laugh"],party:["🎉","party"],heart:["💖","heart"],silly:["🤪","silly"],sparkle:["✨","sparkle"],dance:["💃","dance"],clap:["👏","clap"]};
-    const entry = allowed[payload.emote];
+    const entry = allowed[payload?.emote];
     if (!room || !p || !entry || !(p.ownedEmotes || ["wave","ghost","silly"]).includes(payload.emote)) return;
     const message = {kind:"emote",name:p.name,emote:entry[0],at:Date.now()};
     room.messages.push(message); if(room.messages.length>100) room.messages.shift();
