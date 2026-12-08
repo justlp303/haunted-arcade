@@ -24,7 +24,7 @@ function cleanName(value) {
 function publicPlayers(room) {
   return [...room.players.values()].map(p => ({
     id: p.id, name: p.name, x: p.x, y: p.y, angle: p.angle, score: p.score,
-    cosmetics: p.cosmetics || {}, ownedCosmetics: p.ownedCosmetics || [], isOwner: !!p.isOwner, moving: !!p.moving
+    cosmetics: p.cosmetics || {}, ownedCosmetics: p.ownedCosmetics || [], isOwner: !!p.isOwner, moving: !!p.moving, ownedEmotes: p.ownedEmotes || ["wave","ghost","silly"]
   }));
 }
 function broadcastRoom(code) {
@@ -80,7 +80,7 @@ io.on("connection", socket => {
     const player = {
       id: socket.id, name: cleanName(payload.name),
       x: spawn.x, y: spawn.y, angle: -Math.PI / 2, score: 0,
-      cosmetics: {}, ownedCosmetics: [], isOwner: false, moving: false
+      cosmetics: {}, ownedCosmetics: [], ownedEmotes: ["wave","ghost","silly"], isOwner: false, moving: false
     };
     room.players.set(socket.id, player);
     socket.join(room.code);
@@ -102,17 +102,29 @@ io.on("connection", socket => {
     const recent = prior.filter(t => now - t < 8000);
     if (recent.length >= 8) return socket.emit("room-chat-message", {name:"System",text:"Please slow down before sending another message."});
     recent.push(now); room.chatRate.set(socket.id,recent);
-    const message = {kind:"text",name:p.name,text:String(payload.text || "").replace(/[\\u0000-\\u001f]/g," ").slice(0,400),at:now};
+    const message = {kind:"text",name:p.name,text:String(payload.text || "").replace(/[\u0000-\u001f]/g," ").slice(0,400),at:now};
     if (!message.text.trim()) return;
     room.messages.push(message); if(room.messages.length>100) room.messages.shift();
     io.to(room.code).emit("room-chat-message",message);
   });
 
+  const emotePrices = { laugh: 80, party: 120, heart: 100, sparkle: 140, dance: 180, clap: 70 };
+  socket.on("buy-emote", (id, reply = () => {}) => {
+    const room = rooms.get(socket.data.roomCode), p = room?.players.get(socket.id);
+    if (!room || !p || !Object.prototype.hasOwnProperty.call(emotePrices,id)) return reply({ok:false,error:"That emote is unavailable."});
+    p.ownedEmotes = p.ownedEmotes || ["wave","ghost","silly"];
+    if (p.ownedEmotes.includes(id)) return reply({ok:true,ownedEmotes:p.ownedEmotes,score:p.score,alreadyOwned:true});
+    if (p.score < emotePrices[id]) return reply({ok:false,error:"Not enough arcade tickets."});
+    p.score -= emotePrices[id]; p.ownedEmotes.push(id); broadcastRoom(room.code);
+    reply({ok:true,ownedEmotes:p.ownedEmotes,score:p.score});
+  });
+
   socket.on("room-emote", (payload = {}) => {
     const room = rooms.get(socket.data.roomCode), p = room?.players.get(socket.id);
-    const allowed = ["👋","👻","😂","🎉","💖","🤪"];
-    if (!room || !p || !allowed.includes(payload.emote)) return;
-    const message = {kind:"emote",name:p.name,emote:payload.emote,at:Date.now()};
+    const allowed = {wave:["👋","wave"],ghost:["👻","ghost"],laugh:["😂","laugh"],party:["🎉","party"],heart:["💖","heart"],silly:["🤪","silly"],sparkle:["✨","sparkle"],dance:["💃","dance"],clap:["👏","clap"]};
+    const entry = allowed[payload.emote];
+    if (!room || !p || !entry || !(p.ownedEmotes || ["wave","ghost","silly"]).includes(payload.emote)) return;
+    const message = {kind:"emote",name:p.name,emote:entry[0],at:Date.now()};
     room.messages.push(message); if(room.messages.length>100) room.messages.shift();
     io.to(room.code).emit("room-chat-message",message);
   });
@@ -121,6 +133,7 @@ io.on("connection", socket => {
     const room = rooms.get(socket.data.roomCode), p = room?.players.get(socket.id);
     if (!room || !p || typeof payload.image !== "string") return;
     const image = payload.image;
+    if (room.pendingImages.size >= 12) return socket.emit("room-image-result",{ok:false,error:"The host review queue is full."});
     if (image.length > 400000 || !/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) return socket.emit("room-image-result",{ok:false,error:"Unsupported or oversized image."});
     const id = crypto.randomBytes(8).toString("hex");
     room.pendingImages.set(id,{id,name:p.name,image,from:socket.id,at:Date.now()});
