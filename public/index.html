@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haunted Arcade</title>
+<style>
+:root{--bg:#090b18;--panel:#14182cdd;--line:#6657a8;--cyan:#6df5ff;--pink:#ff72cb;--gold:#ffe58a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#292052,#090b18 65%);color:#f4f2ff;font:15px system-ui,Arial;min-height:100vh;overflow:hidden}
+button,input{font:inherit}button{background:linear-gradient(135deg,#7657c9,#3c6caa);color:white;border:1px solid #a99aff;border-radius:12px;padding:10px 15px;cursor:pointer;font-weight:700}button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:not-allowed}
+#lobby{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#34245e,#090b18 65%);z-index:10;padding:20px}
+.panel{width:min(520px,95vw);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 20px 80px #0009,0 0 35px #8d62ff33;backdrop-filter:blur(14px)}
+h1{font-size:clamp(36px,7vw,58px);margin:0;color:white;text-shadow:0 0 20px #b18aff}h1 span{color:var(--cyan)}.sub{color:#c4c0df;margin:5px 0 22px}
+.field{display:flex;gap:8px;margin:10px 0}.field input{min-width:0;flex:1;background:#090d20;color:white;border:1px solid #55517e;border-radius:10px;padding:11px}
+.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1}.muted{color:#aaa8c8;font-size:13px}.rooms{margin-top:15px;max-height:150px;overflow:auto}.room{display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid #ffffff18}
+#game{display:none;position:fixed;inset:0}canvas{display:block;width:100%;height:100%;background:#090b18}
+#hud{position:absolute;inset:0;pointer-events:none}.hudbox{position:absolute;background:#10152bdc;border:1px solid #7064a0;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px);font-size:13px}.top-left{top:12px;left:12px}.top-right{top:12px;right:12px;max-width:210px}.bottom{bottom:14px;left:50%;transform:translateX(-50%);text-align:center}.cross{position:absolute;left:50%;top:50%;color:#fff;font-size:23px;transform:translate(-50%,-50%);text-shadow:0 0 8px var(--cyan)}
+#notice{position:absolute;top:18%;left:50%;transform:translateX(-50%);background:#17152bea;border:1px solid var(--cyan);padding:12px 18px;border-radius:12px;display:none;text-align:center}
+#overlay{position:absolute;inset:0;background:#050611c9;display:none;place-items:center;padding:15px;pointer-events:auto}
+#overlay .panel{max-height:90vh;overflow:auto}.gamebtn{margin:5px}.sequence{font-size:28px;letter-spacing:8px;color:var(--gold);min-height:42px}
+#touch{position:absolute;bottom:85px;left:12px;display:none;gap:6px;pointer-events:auto}#touch button{padding:13px;background:#24294dcc}
+@media(max-width:700px){#touch{display:flex}.top-right{max-width:145px}.hudbox{font-size:11px}.bottom{width:90%;font-size:12px}}
+</style></head>
+<body>
+<div id="lobby"><div class="panel">
+<h1>HAUNTED <span>ARCADE</span></h1><div class="sub">A multiplayer midnight arcade. The cabinets are awake.</div>
+<label>Your player name</label><div class="field"><input id="name" maxlength="18" placeholder="GhostHunter42" value="Player"></div>
+<div class="row"><button id="create">Create public room</button><button id="private">Create private room</button></div>
+<div class="field"><input id="roomCode" maxlength="6" placeholder="ROOM CODE"><button id="join">Join room</button></div>
+<div class="muted">Public rooms are listed below. Private rooms need their code. Up to 20 players per room.</div>
+<div class="rooms" id="rooms">Looking for rooms…</div><p class="muted">Controls: WASD move · mouse look · E use cabinet · click to launch a ghost orb · Esc releases mouse</p>
+<div id="lobbyError" class="muted"></div></div></div>
+<div id="game"><canvas id="view"></canvas><div id="hud">
+<div class="hudbox top-left" id="roomLabel">ROOM —</div><div class="hudbox top-right" id="players">Players: 1</div>
+<div class="cross">+</div><div class="hudbox bottom">WASD move · E play cabinet · Click = spectral orb · Find the glowing cabinets</div>
+<div id="notice"></div><div id="touch"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div>
+<div id="overlay"><div class="panel" id="miniPanel"></div></div></div></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+const socket=io();const $=id=>document.getElementById(id);
+let roomCode="",playerId="",players=new Map(),keys={},yaw=0,x=3.5,y=3.5,locked=false,lastMove=0,noticeTimer;
+const canvas=$("view"),ctx=canvas.getContext("2d");
+const map=[
+"111111111111111111",
+"100000000000000001",
+"102220000033300001",
+"100020000000300001",
+"100020000000300001",
+"100000000000000001",
+"111011111011101111",
+"100000000000000001",
+"100440000000550001",
+"100040000000500001",
+"100040000000500001",
+"100000000000000001",
+"111111111111111111"
+];
+const W=map[0].length,H=map.length;
+const cabinets=[{x:3.5,y:2.5,name:"Wisp Whacker",type:"tap",color:"#6df5ff"},{x:4.5,y:8.5,name:"Memory Crypt",type:"memory",color:"#ff72cb"},{x:13.5,y:2.5,name:"Maze Runner",type:"maze",color:"#ffe58a"},{x:13.5,y:8.5,name:"Phantom Reflex",type:"reflex",color:"#a9ff8a"}];
+const wall=(a,b)=>{let xx=Math.floor(a),yy=Math.floor(b);return yy<0||yy>=H||xx<0||xx>=W||map[yy][xx]!=="0"};
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+addEventListener("resize",resize);resize();
+function showNotice(t){$("notice").textContent=t;$("notice").style.display="block";clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$("notice").style.display="none",2100)}
+function join(payload){socket.emit("join-room",payload,r=>{if(!r.ok){$("lobbyError").textContent=r.error;return}roomCode=r.code;playerId=r.playerId;$("lobby").style.display="none";$("game").style.display="block";$("roomLabel").textContent="ROOM "+roomCode;showNotice("Welcome to the arcade. Find a cabinet!");canvas.requestPointerLock?.()})}
+$("create").onclick=()=>join({name:$("name").value});
+$("private").onclick=()=>join({name:$("name").value,private:true});
+$("join").onclick=()=>join({name:$("name").value,code:$("roomCode").value});
+socket.on("connect",()=>socket.emit("list-rooms"));
+socket.on("rooms-list",list=>{$("rooms").innerHTML="";if(!list.length){$("rooms").textContent="No public rooms yet — create one!";return}list.forEach(r=>{let el=document.createElement("div");el.className="room";let t=document.createElement("span");t.textContent=r.host+" · "+r.count+"/20";let b=document.createElement("button");b.textContent="Join "+r.code;b.onclick=()=>join({name:$("name").value,code:r.code});el.append(t,b);$("rooms").append(el)})});
+socket.on("room-state",state=>{players=new Map(state.players.map(p=>[p.id,p]));$("players").textContent="Players: "+state.players.length+"/20\n"+state.players.map(p=>p.name+(p.id===playerId?" (you)":"")).join("\n");});
+socket.on("player-moved",p=>{let old=players.get(p.id);if(old)players.set(p.id,{...old,...p})});
+socket.on("ghost-orb",o=>{effects.push({x:o.x,y:o.y,angle:o.angle,life:1,other:true})});
+document.addEventListener("pointerlockchange",()=>locked=document.pointerLockElement===canvas);
+document.addEventListener("mousemove",e=>{if(locked)yaw+=e.movementX*.0025});
+document.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==="e")interact();if(e.key==="Escape")$("overlay").style.display="none"});
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener("click",()=>{if(!$("overlay").style.display.includes("grid")){if(!locked)canvas.requestPointerLock?.();else fireOrb()}});
+$("touch").querySelectorAll("button").forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=b.onpointerleave=()=>keys[k]=false});
+let effects=[];
+function fireOrb(){effects.push({x,y,angle:yaw,life:1});socket.emit("orb",{x,y,angle:yaw})}
+function interact(){if($("overlay").style.display==="grid")return;let c=cabinets.map(c=>({...c,d:Math.hypot(c.x-x,c.y-y)})).sort((a,b)=>a.d-b.d)[0];if(c&&c.d<2.1)openMini(c);else showNotice("No cabinet close enough. Explore the arcade!")}
+function openMini(c){document.exitPointerLock?.();$("overlay").style.display="grid";let p=$("miniPanel");p.innerHTML="";let h=document.createElement("h2");h.textContent=c.name;p.append(h);let desc=document.createElement("p");desc.className="muted";desc.textContent="Play a quick arcade challenge to earn points.";p.append(desc);let close=document.createElement("button");close.textContent="Back to arcade";close.onclick=()=>{$("overlay").style.display="none";canvas.requestPointerLock?.()};p.append(close);let area=document.createElement("div");area.style.marginTop="18px";p.append(area);
+if(c.type==="tap")tapGame(area);if(c.type==="memory")memoryGame(area);if(c.type==="reflex")reflexGame(area);if(c.type==="maze")mazeGame(area)}
+function award(n){socket.emit("score",n);showNotice("+"+n+" arcade points!")}
+function tapGame(el){let score=0,left=15;let info=document.createElement("p");info.textContent="Tap the ghost icons before time runs out. 15 seconds!";el.append(info);let stat=document.createElement("h2");el.append(stat);let b=document.createElement("button");b.className="gamebtn";b.textContent="👻 TAP GHOST";el.append(b);let active=true;let tick=()=>{stat.textContent="Hits: "+score+" · "+left+"s"};tick();b.onclick=()=>{if(active){score++;tick()}};let timer=setInterval(()=>{left--;tick();if(left<=0){active=false;clearInterval(timer);b.disabled=true;let done=document.createElement("p");done.textContent="Round complete!";el.append(done);award(score*2)}},1000)}
+function memoryGame(el){let seq=[],step=0,round=0;let stat=document.createElement("p");let display=document.createElement("div");display.className="sequence";let buttons=document.createElement("div");el.append(stat,display,buttons);const symbols=["🌙","👻","🦇","🔮"];function next(){round++;seq.push(Math.floor(Math.random()*4));step=0;stat.textContent="Round "+round+" — repeat the sequence";display.textContent=seq.map(i=>symbols[i]).join(" ");buttons.innerHTML="";symbols.forEach((s,i)=>{let b=document.createElement("button");b.className="gamebtn";b.textContent=s;b.onclick=()=>{if(i!==seq[step]){stat.textContent="Game over — reached round "+round;award(Math.max(1,(round-1)*5));buttons.innerHTML="";return}step++;if(step===seq.length)setTimeout(next,350)};buttons.append(b)})}next()}
+function reflexGame(el){let ready=false,started=0,done=false;let b=document.createElement("button");b.style.minHeight="90px";b.style.width="100%";b.textContent="Start — wait for green";el.append(b);let timeout;b.onclick=()=>{if(done)return;if(!ready){b.textContent="Wait for green…";b.disabled=true;timeout=setTimeout(()=>{ready=true;started=performance.now();b.disabled=false;b.textContent="CLICK NOW!"},1200+Math.random()*2600)}else{let ms=Math.round(performance.now()-started);done=true;b.textContent=ms+" ms — play again next round";award(Math.max(1,Math.round(1000/ms*10)))}}}
+function mazeGame(el){let n=7,pos=[0,0],goal=[6,6];let board=document.createElement("div");board.style.display="grid";board.style.gridTemplateColumns="repeat(7,35px)";board.style.gap="3px";let info=document.createElement("p");info.textContent="Reach the star using the arrow buttons.";el.append(info,board);let blocks=new Set(["1,0","1,1","3,1","4,1","3,2","5,3","2,4","3,4","5,5"]);function draw(){board.innerHTML="";for(let j=0;j<n;j++)for(let i=0;i<n;i++){let d=document.createElement("div");d.style.width="35px";d.style.height="35px";d.style.display="grid";d.style.placeItems="center";d.style.background=blocks.has(i+","+j)?"#39334f":"#202b40";d.textContent=i===pos[0]&&j===pos[1]?"🟣":i===6&&j===6?"⭐":"";board.append(d)}}function move(dx,dy){let nx=pos[0]+dx,ny=pos[1]+dy;if(nx<0||ny<0||nx>=n||ny>=n||blocks.has(nx+","+ny))return;pos=[nx,ny];draw();if(nx===6&&ny===6){info.textContent="Maze cleared!";award(50)}}[["↑",0,-1],["←",-1,0],["↓",0,1],["→",1,0]].forEach(([s,dx,dy])=>{let b=document.createElement("button");b.className="gamebtn";b.textContent=s;b.onclick=()=>move(dx,dy);el.append(b)});draw()}
+function render(){const sw=innerWidth,sh=innerHeight;ctx.clearRect(0,0,sw,sh);ctx.fillStyle="#080b18";ctx.fillRect(0,0,sw,sh/2);ctx.fillStyle="#17152b";ctx.fillRect(0,sh/2,sw,sh/2);
+const fov=Math.PI/3,rays=Math.ceil(sw/3);for(let i=0;i<rays;i++){let a=yaw-fov/2+fov*i/rays,dist=0,hit=false;while(dist<18&&!hit){dist+=.035;hit=wall(x+Math.cos(a)*dist,y+Math.sin(a)*dist)}let corrected=dist*Math.cos(a-yaw),height=Math.min(sh,sh/(corrected+.12));let shade=Math.max(20,135-corrected*9);ctx.fillStyle="rgb("+Math.floor(shade*.55)+","+Math.floor(shade*.45)+","+Math.floor(shade)+")";ctx.fillRect(i*sw/rays,sh/2-height/2,sw/rays+1,height)}
+// Glowing cabinet markers
+cabinets.forEach(c=>{let dx=c.x-x,dy=c.y-y,dist=Math.hypot(dx,dy),rel=Math.atan2(dy,dx)-yaw;while(rel>Math.PI)rel-=Math.PI*2;while(rel< -Math.PI)rel+=Math.PI*2;if(Math.abs(rel)<.65&&dist<10){let sx=sw/2+Math.tan(rel)/(Math.tan(fov/2))*sw/2,size=Math.min(100,sh/(dist+.2)*.23);ctx.fillStyle=c.color;ctx.shadowBlur=22;ctx.shadowColor=c.color;ctx.fillRect(sx-size/2,sh/2-size/2,size,size*1.4);ctx.shadowBlur=0;ctx.fillStyle="#111";ctx.font="bold 11px system-ui";ctx.textAlign="center";ctx.fillText("ARCADE",sx,sh/2+4)}})
+players.forEach(p=>{if(p.id===playerId)return;let dx=p.x-x,dy=p.y-y,dist=Math.hypot(dx,dy),rel=Math.atan2(dy,dx)-yaw;while(rel>Math.PI)rel-=Math.PI*2;while(rel< -Math.PI)rel+=Math.PI*2;if(Math.abs(rel)<.5&&dist<12){let sx=sw/2+Math.tan(rel)/(Math.tan(fov/2))*sw/2;ctx.fillStyle="#6df5ff";ctx.beginPath();ctx.arc(sx,sh/2,Math.max(3,16/dist),0,Math.PI*2);ctx.fill();ctx.fillStyle="white";ctx.font="12px system-ui";ctx.textAlign="center";ctx.fillText(p.name,sx,sh/2-18)}})
+effects=effects.filter(e=>e.life>0);effects.forEach(e=>{e.life-=.035;let sx=sw/2+Math.sin(e.angle-yaw)*sw*.3;ctx.fillStyle=e.other?"#ff72cb":"#6df5ff";ctx.shadowBlur=20;ctx.shadowColor=ctx.fillStyle;ctx.beginPath();ctx.arc(sx,sh*.55,5+e.life*8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0});
+}
+function update(t){let speed=.075,dx=0,dy=0;if(keys.w||keys.arrowup){dx+=Math.cos(yaw)*speed;dy+=Math.sin(yaw)*speed}if(keys.s||keys.arrowdown){dx-=Math.cos(yaw)*speed;dy-=Math.sin(yaw)*speed}if(keys.a||keys.arrowleft){dx+=Math.cos(yaw-Math.PI/2)*speed;dy+=Math.sin(yaw-Math.PI/2)*speed}if(keys.d||keys.arrowright){dx+=Math.cos(yaw+Math.PI/2)*speed;dy+=Math.sin(yaw+Math.PI/2)*speed}if(!wall(x+dx*2,y))x+=dx;if(!wall(x,y+dy*2))y+=dy;if(t-lastMove>70&&roomCode){socket.emit("move",{x,y,angle:yaw});lastMove=t}render();requestAnimationFrame(update)}
+requestAnimationFrame(update);
+})();
+</script></body></html>
