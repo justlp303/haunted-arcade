@@ -178,10 +178,24 @@ const cameraDirection=new THREE.Vector3();
 let cameraReady=false;
 function syncAvatars(){
  const active=new Set();
- players.forEach(p=>{active.add(p.id);let entry=avatarObjects.get(p.id);
+ players.forEach(p=>{
+  active.add(p.id);
+  let entry=avatarObjects.get(p.id);
   const signature=JSON.stringify(p.cosmetics||{});
-  if(!entry||entry.signature!==signature){if(entry)scene3D.remove(entry.group);entry={group:makeAvatar(p.cosmetics||{}),signature};avatarObjects.set(p.id,entry);scene3D.add(entry.group)}
-  entry.group.position.set(p.x,0,p.y);entry.group.rotation.y=(p.angle||0)+Math.PI/2;
+  if(!entry||entry.signature!==signature){
+   if(entry)scene3D.remove(entry.group);
+   entry={group:makeAvatar(p.cosmetics||{}),signature};
+   avatarObjects.set(p.id,entry);
+   scene3D.add(entry.group);
+  }
+  // The server intentionally broadcasts movement to other players only.
+  // Drive this browser's own 3D avatar from its live local movement values.
+  const isLocal=p.id===playerId;
+  const avatarX=isLocal?x:p.x;
+  const avatarY=isLocal?y:p.y;
+  const avatarAngle=isLocal?yaw:(p.angle||0);
+  entry.group.position.set(avatarX,0,avatarY);
+  entry.group.rotation.y=avatarAngle+Math.PI/2;
  });
  for(const [id,e] of avatarObjects)if(!active.has(id)){scene3D.remove(e.group);avatarObjects.delete(id)}
 }
