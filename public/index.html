@@ -362,21 +362,6 @@ function render3D(dt=1/60,moving=false){
  renderer3D.render(scene3D,camera3D);
 }
 
-function render3D(dt=1/60){
-  // Follow from behind the player and look into the room, not back at the avatar.
-  cameraTarget.set(x+Math.cos(yaw)*1.25,1.35,y+Math.sin(yaw)*1.25);
-  cameraDesired.set(x-Math.cos(yaw)*4.2,3.05,y-Math.sin(yaw)*4.2);
-  cameraDirection.copy(cameraDesired).sub(cameraTarget);
-  const desiredDistance=cameraDirection.length();cameraDirection.normalize();
-  cameraRaycaster.set(cameraTarget,cameraDirection);cameraRaycaster.far=desiredDistance;
-  const obstruction=cameraRaycaster.intersectObjects(solidWallMeshes,false)[0];
-  if(obstruction)cameraDesired.copy(cameraTarget).addScaledVector(cameraDirection,Math.max(0.65,obstruction.distance-.28));
-  if(!cameraReady){camera3D.position.copy(cameraDesired);cameraReady=true;}
-  else camera3D.position.lerp(cameraDesired,1-Math.exp(-10*dt));
-  camera3D.lookAt(cameraTarget);
-  syncAvatars();renderer3D.render(scene3D,camera3D);
-}
-
 function fireOrb(){effects.push({x,y,angle:yaw,life:1});socket.emit("orb",{x,y,angle:yaw})}
 function interact(){if($("overlay").style.display==="grid")return;let sd=Math.hypot(shop.x-x,shop.y-y),c=cabinets.map(c=>({...c,d:Math.hypot(c.x-x,c.y-y)})).sort((a,b)=>a.d-b.d)[0];if(sd<2.5&&(!c||sd<c.d))openShop();else if(c&&c.d<2.1)openMini(c);else showNotice("Find a cabinet or the glowing Prize Shop counter!")}
 function openShop(){
