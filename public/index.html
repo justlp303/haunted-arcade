@@ -38,7 +38,7 @@ label{color:#e2e9ff;font-weight:750}.row{display:flex;gap:10px;flex-wrap:wrap}.r
 #emoteRow button{padding:7px 10px;font-size:19px}
 #imageReview{display:none;max-height:100px;overflow:auto;border:1px solid #f5d58a66;border-radius:9px;padding:6px;font-size:12px}
 #imageReview button{padding:5px 8px;margin:3px}
-#socialHint{font-size:11px;color:#b9c5df}
+#socialHint{font-size:11px;color:#b9c5df}#emoteShop{border-top:1px solid #ffffff22;padding-top:6px;font-size:12px}#emoteShopItems{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}#emoteShopItems button{font-size:11px;padding:5px 7px}
 @media(max-width:700px){#socialPanel{right:8px;bottom:70px;width:calc(100vw - 16px)}#socialToggle{right:10px;bottom:10px}}
 </style></head>
 <body>
@@ -61,13 +61,17 @@ label{color:#e2e9ff;font-weight:750}.row{display:flex;gap:10px;flex-wrap:wrap}.r
   <div id="chatMessages" aria-live="polite"><div class="socialMsg">Welcome! Keep chat friendly.</div></div>
   <div id="imageReview"></div>
   <div id="emoteRow">
-    <button type="button" data-emote="👋" title="Wave">👋</button>
-    <button type="button" data-emote="👻" title="Ghost">👻</button>
-    <button type="button" data-emote="😂" title="Laugh">😂</button>
-    <button type="button" data-emote="🎉" title="Celebrate">🎉</button>
-    <button type="button" data-emote="💖" title="Heart">💖</button>
-    <button type="button" data-emote="🤪" title="Silly">🤪</button>
+    <button type="button" data-emote-id="wave" title="Wave">👋</button>
+    <button type="button" data-emote-id="ghost" title="Ghost">👻</button>
+    <button type="button" data-emote-id="laugh" title="Laugh">😂</button>
+    <button type="button" data-emote-id="party" title="Celebrate">🎉</button>
+    <button type="button" data-emote-id="heart" title="Heart">💖</button>
+    <button type="button" data-emote-id="silly" title="Silly">🤪</button>
+    <button type="button" data-emote-id="sparkle" title="Sparkle">✨</button>
+    <button type="button" data-emote-id="dance" title="Dance">💃</button>
+    <button type="button" data-emote-id="clap" title="Clap">👏</button>
   </div>
+  <div id="emoteShop"><b>🎟️ Emote Shop</b> <span id="ticketCount">0 tickets</span><div id="emoteShopItems"></div></div>
   <div id="chatCompose"><input id="chatInput" maxlength="400" placeholder="Message… or paste an image" autocomplete="off"><button id="sendChat" type="button">Send</button></div>
   <div id="socialHint">Paste an image with Ctrl+V. Images appear only after the room host approves them. Typing 67 sends a harmless silly-face emote.</div>
 </section>
@@ -123,8 +127,9 @@ $("private").onclick=()=>join({name:$("name").value,private:true});
 $("join").onclick=()=>join({name:$("name").value,code:$("roomCode").value});
 socket.on("connect",()=>socket.emit("list-rooms"));
 
-let roomHostId="",chatImageDraft=null;
-const safeEmotes=["👋","👻","😂","🎉","💖","🤪"];
+let roomHostId="",chatImageDraft=null,ownedEmotes=["wave","ghost","silly"],myTickets=0;
+const emoteGlyphs={wave:"👋",ghost:"👻",laugh:"😂",party:"🎉",heart:"💖",silly:"🤪",sparkle:"✨",dance:"💃",clap:"👏"};
+const emoteShop=[["laugh","Laugh",80],["party","Celebrate",120],["heart","Heart",100],["sparkle","Sparkle",140],["dance","Dance",180],["clap","Clap",70]];
 function addChatMessage(m){
  const box=$("chatMessages"),row=document.createElement("div");row.className="chatMsg";
  const who=document.createElement("strong");who.textContent=(m.name||"Player")+":";
@@ -136,10 +141,14 @@ function addChatMessage(m){
 }
 function sendChatText(){
  const input=$("chatInput"),value=input.value.trim();if(!value)return;
- if(value==="67"){socket.emit("room-emote",{emote:"🤪"});input.value="";return}
+ if(value==="67"){socket.emit("room-emote",{emote:"silly"});input.value="";return}
  socket.emit("room-chat",{text:value});input.value="";
 }
-function sendChatEmote(emote){if(safeEmotes.includes(emote))socket.emit("room-emote",{emote})}
+function sendChatEmote(id){if(ownedEmotes.includes(id))socket.emit("room-emote",{emote:id});else showNotice("Buy that emote with tickets first.");}
+function renderEmoteShop(){
+ $("ticketCount").textContent=myTickets+" tickets";const box=$("emoteShopItems");box.innerHTML="";
+ emoteShop.forEach(([id,name,price])=>{const b=document.createElement("button");b.textContent=ownedEmotes.includes(id)?emoteGlyphs[id]+" Owned":emoteGlyphs[id]+" "+price+"🎟️";b.disabled=ownedEmotes.includes(id);b.onclick=()=>socket.emit("buy-emote",id,r=>{if(!r?.ok){showNotice(r?.error||"Could not buy that emote.");return}ownedEmotes=r.ownedEmotes||ownedEmotes;myTickets=r.score??myTickets;renderEmoteShop();showNotice("Emote unlocked!");});box.append(b)});
+}
 $("socialToggle").addEventListener("click",()=>{$("socialPanel").classList.toggle("open");if($("socialPanel").classList.contains("open"))$("chatInput").focus()});
 $("closeSocial").addEventListener("click",()=>$("socialPanel").classList.remove("open"));
 $("sendChat").addEventListener("click",sendChatText);
@@ -153,7 +162,7 @@ $("chatInput").addEventListener("paste",e=>{
  if(file.size>300*1024){showNotice("Images must be 300 KB or smaller.");return}
  const reader=new FileReader();reader.onload=()=>{chatImageDraft=String(reader.result||"");socket.emit("room-image-submit",{image:chatImageDraft})};reader.readAsDataURL(file);
 });
-$("emoteRow").querySelectorAll("[data-emote]").forEach(b=>b.addEventListener("click",()=>sendChatEmote(b.dataset.emote)));
+$("emoteRow").querySelectorAll("[data-emote-id]").forEach(b=>b.addEventListener("click",()=>sendChatEmote(b.dataset.emoteId)));renderEmoteShop();
 socket.on("room-chat-message",addChatMessage);
 socket.on("room-chat-history",items=>{ $("chatMessages").innerHTML="";items.forEach(addChatMessage); });
 socket.on("room-image-review",pending=>{
@@ -171,7 +180,7 @@ socket.on("room-image-pending",()=>showNotice("Image sent to the room host for r
 socket.on("room-image-result",r=>showNotice(r.ok?"Image approved.":"Image rejected."));
 
 socket.on("rooms-list",list=>{$("rooms").innerHTML="";if(!list.length){$("rooms").textContent="No public rooms yet — create one!";return}list.forEach(r=>{let el=document.createElement("div");el.className="room";let t=document.createElement("span");t.textContent=r.host+" · "+r.count+"/20";let b=document.createElement("button");b.textContent="Join "+r.code;b.onclick=()=>join({name:$("name").value,code:r.code});el.append(t,b);$("rooms").append(el)})});
-socket.on("room-state",state=>{roomHostId=state.hostId;players=new Map(state.players.map(p=>[p.id,p]));const me=players.get(playerId);if(me)syncCosmeticState(me);$("players").textContent="Players: "+state.players.length+"/20\n"+state.players.map(p=>p.name+(p.id===playerId?" (you)":"")).join("\n");});
+socket.on("room-state",state=>{roomHostId=state.hostId;players=new Map(state.players.map(p=>[p.id,p]));const me=players.get(playerId);if(me){syncCosmeticState(me);ownedEmotes=me.ownedEmotes||ownedEmotes;myTickets=me.score||0;renderEmoteShop();}$("players").textContent="Players: "+state.players.length+"/20\n"+state.players.map(p=>p.name+(p.id===playerId?" (you)":"")).join("\n");});
 socket.on("player-moved",p=>{let old=players.get(p.id);if(old)players.set(p.id,{...old,...p})});
 socket.on("ghost-orb",o=>{effects.push({x:o.x,y:o.y,angle:o.angle,life:1,other:true})});
 document.addEventListener("pointerlockchange",()=>locked=document.pointerLockElement===canvas);
