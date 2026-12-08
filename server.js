@@ -24,7 +24,7 @@ function cleanName(value) {
 function publicPlayers(room) {
   return [...room.players.values()].map(p => ({
     id: p.id, name: p.name, x: p.x, y: p.y, angle: p.angle, score: p.score,
-    cosmetics: p.cosmetics || {}, ownedCosmetics: p.ownedCosmetics || [], isOwner: !!p.isOwner
+    cosmetics: p.cosmetics || {}, ownedCosmetics: p.ownedCosmetics || [], isOwner: !!p.isOwner, moving: !!p.moving
   }));
 }
 function broadcastRoom(code) {
@@ -80,7 +80,7 @@ io.on("connection", socket => {
     const player = {
       id: socket.id, name: cleanName(payload.name),
       x: spawn.x, y: spawn.y, angle: -Math.PI / 2, score: 0,
-      cosmetics: {}, ownedCosmetics: [], isOwner: false
+      cosmetics: {}, ownedCosmetics: [], isOwner: false, moving: false
     };
     room.players.set(socket.id, player);
     socket.join(room.code);
@@ -102,7 +102,8 @@ io.on("connection", socket => {
     p.x = Math.max(0, Math.min(40, x));
     p.y = Math.max(0, Math.min(40, y));
     p.angle = angle;
-    socket.to(room.code).emit("player-moved", { id: p.id, x: p.x, y: p.y, angle: p.angle, cosmetics: p.cosmetics || {} });
+    p.moving = !!data.moving;
+    socket.to(room.code).emit("player-moved", { id: p.id, x: p.x, y: p.y, angle: p.angle, moving: p.moving, cosmetics: p.cosmetics || {} });
   });
 
   socket.on("orb", data => {
