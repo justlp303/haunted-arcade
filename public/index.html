@@ -44,7 +44,7 @@ label{color:#e2e9ff;font-weight:750}.row{display:flex;gap:10px;flex-wrap:wrap}.r
 (() => {
 const socket=io();const $=id=>document.getElementById(id);
 let roomCode="",playerId="",players=new Map(),keys={},yaw=0,x=3.5,y=3.5,locked=false,lastMove=0,noticeTimer;
-const canvas=$("view2d"),ctx=canvas.getContext("2d"),threeCanvas=$("view");
+const canvas=$("view"),ctx=$("view2d").getContext("2d"),threeCanvas=canvas;
 const map=[
 "111111111111111111",
 "100000000000000001",
@@ -108,7 +108,7 @@ const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(W, H),floorMat);floorMesh
 const grid=new THREE.GridHelper(Math.max(W,H),Math.max(W,H),0x5b7caa,0x354363);grid.position.set(W/2,.012,H/2);grid.material.transparent=true;grid.material.opacity=.22;scene3D.add(grid);
 const worldGroup=new THREE.Group();scene3D.add(worldGroup);
 for(let j=0;j<H;j++)for(let i=0;i<W;i++){
- if(map[j][i]!=="0"){
+ if(map[j][i]==="1"){
   const wallMesh=new THREE.Mesh(new THREE.BoxGeometry(1,3.5,1),wallMat);wallMesh.position.set(i+.5,1.75,j+.5);wallMesh.castShadow=true;wallMesh.receiveShadow=true;worldGroup.add(wallMesh);
   const base=new THREE.Mesh(new THREE.BoxGeometry(1.01,.28,1.01),mat(0x11182d));base.position.set(i+.5,.14,j+.5);worldGroup.add(base);
   const cap=new THREE.Mesh(new THREE.BoxGeometry(1.015,.09,1.015),trimMat);cap.position.set(i+.5,3.47,j+.5);worldGroup.add(cap);
@@ -163,14 +163,14 @@ function makeAvatar(cos={}){
   const glass=new THREE.Mesh(new THREE.SphereGeometry(.36,24,18),new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.22,roughness:.08,metalness:.05,clearcoat:1,clearcoatRoughness:.04}));glass.position.y=1.76;g.add(glass);
   const fish=new THREE.Mesh(new THREE.SphereGeometry(.07,12,10),mat(0xffc65d));fish.scale.set(1.35,.65,.7);fish.position.set(.09,1.72,-.05);g.add(fish);
   const tail=new THREE.Mesh(new THREE.ConeGeometry(.07,.12,3),mat(0xff9c56));tail.position.set(-.035,1.72,-.05);tail.rotation.z=Math.PI/2;g.add(tail);
- } else g.add(head.clone());
+ }
  if(cos.star){const halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,32),neon(0xffdf80));halo.position.y=2.15;halo.rotation.x=Math.PI/2;g.add(halo)}
  return g;
 }
 const avatarObjects=new Map();
 function syncAvatars(){
  const active=new Set();
- players.forEach(p=>{if(p.id===playerId)return;active.add(p.id);let entry=avatarObjects.get(p.id);
+ players.forEach(p=>{active.add(p.id);let entry=avatarObjects.get(p.id);
   const signature=JSON.stringify(p.cosmetics||{});
   if(!entry||entry.signature!==signature){if(entry)scene3D.remove(entry.group);entry={group:makeAvatar(p.cosmetics||{}),signature};avatarObjects.set(p.id,entry);scene3D.add(entry.group)}
   entry.group.position.set(p.x,0,p.y);entry.group.rotation.y=-(p.angle||0);
@@ -178,7 +178,7 @@ function syncAvatars(){
  for(const [id,e] of avatarObjects)if(!active.has(id)){scene3D.remove(e.group);avatarObjects.delete(id)}
 }
 function render3D(){
- camera3D.position.set(x,1.68,y);camera3D.rotation.order="YXZ";camera3D.rotation.y=yaw-Math.PI/2;
+ camera3D.position.set(x-Math.cos(yaw)*3.5,2.35,y-Math.sin(yaw)*3.5);camera3D.lookAt(x,1.05,y);
  syncAvatars();renderer3D.render(scene3D,camera3D);
 }
 
