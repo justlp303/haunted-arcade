@@ -23,7 +23,8 @@ function cleanName(value) {
 }
 function publicPlayers(room) {
   return [...room.players.values()].map(p => ({
-    id: p.id, name: p.name, x: p.x, y: p.y, angle: p.angle, score: p.score, cosmetics: p.cosmetics || {}
+    id: p.id, name: p.name, x: p.x, y: p.y, angle: p.angle, score: p.score,
+    cosmetics: p.cosmetics || {}, ownedCosmetics: p.ownedCosmetics || [], isOwner: !!p.isOwner
   }));
 }
 function broadcastRoom(code) {
@@ -77,13 +78,16 @@ io.on("connection", socket => {
       .sort((a, b) => a.crowd - b.crowd)[0];
     const player = {
       id: socket.id, name: cleanName(payload.name),
-      x: spawn.x, y: spawn.y, angle: -Math.PI / 2, score: 0, cosmetics: {}
+      x: spawn.x, y: spawn.y, angle: -Math.PI / 2, score: 0,
+      cosmetics: {}, ownedCosmetics: [], isOwner: false
     };
     room.players.set(socket.id, player);
     socket.join(room.code);
     socket.data.roomCode = room.code;
     reply({ ok: true, code: room.code, playerId: socket.id, player: {
-      x: player.x, y: player.y, angle: player.angle
+      x: player.x, y: player.y, angle: player.angle,
+      score: player.score, cosmetics: player.cosmetics,
+      ownedCosmetics: player.ownedCosmetics, isOwner: player.isOwner
     } });
     broadcastRoom(room.code);
   });
@@ -122,24 +126,56 @@ io.on("connection", socket => {
   });
 
 
-  socket.on("equip-cosmetics", data => {
+  const cosmeticPrices = { fishbowl: 180, suit: 240, star: 120 };
+  const cosmeticIds = Object.keys(cosmeticPrices);
+
+  socket.on("redeem-owner-code", (code, reply = () => {}) => {
     const room = rooms.get(socket.data.roomCode);
     const p = room?.players.get(socket.id);
-    if (!p || !data || typeof data !== "object") return;
-    const allowed = ["fishbowl", "suit", "star"];
-    p.cosmetics = Object.fromEntries(allowed.filter(key => data[key] === true).map(key => [key, true]));
+    if (!p) return reply({ ok: false, error: "Join a room first." });
+    if (String(code || "").trim() !== "owner*") {
+      return reply({ ok: false, error: "That code isn't recognized." });
+    }
+    p.isOwner = true;
+    p.ownedCosmetics = [...cosmeticIds];
+    p.cosmetics = { ...p.cosmetics, fishbowl: true, suit: true };
     broadcastRoom(room.code);
+    reply({
+      ok: true, score: p.score, isOwner: true,
+      ownedCosmetics: p.ownedCosmetics, cosmetics: p.cosmetics
+    });
+  });
+
+  socket.on("equip-cosmetics", (data, reply = () => {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    const p = room?.players.get(socket.id);
+    if (!p || !data || typeof data !== "object") {
+      return reply({ ok: false, error: "Could not update your outfit." });
+    }
+    p.cosmetics = Object.fromEntries(
+      cosmeticIds.filter(key => p.ownedCosmetics.includes(key) && data[key] === true)
+        .map(key => [key, true])
+    );
+    broadcastRoom(room.code);
+    reply({ ok: true, cosmetics: p.cosmetics, ownedCosmetics: p.ownedCosmetics });
   });
 
   socket.on("buy-cosmetic", (id, reply = () => {}) => {
     const room = rooms.get(socket.data.roomCode);
     const p = room?.players.get(socket.id);
-    const prices = { fishbowl: 180, suit: 240, star: 120 };
-    if (!p || !Object.prototype.hasOwnProperty.call(prices, id)) return reply({ ok: false, error: "That item is unavailable." });
-    if (p.score < prices[id]) return reply({ ok: false, error: "Not enough arcade tickets." });
-    p.score -= prices[id];
+    if (!p || !Object.prototype.hasOwnProperty.call(cosmeticPrices, id)) {
+      return reply({ ok: false, error: "That item is unavailable." });
+    }
+    if (p.ownedCosmetics.includes(id)) {
+      return reply({ ok: true, score: p.score, ownedCosmetics: p.ownedCosmetics, alreadyOwned: true });
+    }
+    if (!p.isOwner && p.score < cosmeticPrices[id]) {
+      return reply({ ok: false, error: "Not enough arcade tickets." });
+    }
+    if (!p.isOwner) p.score -= cosmeticPrices[id];
+    p.ownedCosmetics.push(id);
     broadcastRoom(room.code);
-    reply({ ok: true, score: p.score });
+    reply({ ok: true, score: p.score, ownedCosmetics: p.ownedCosmetics, free: !!p.isOwner });
   });
 
   socket.on("disconnect", () => leaveRoom(socket));
