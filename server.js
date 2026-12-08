@@ -65,15 +65,26 @@ io.on("connection", socket => {
       rooms.set(code, room);
     }
     if (room.players.size >= 20) return reply({ ok: false, error: "That room is full (20 players)." });
+    // Spawn only on clear floor tiles, away from the surrounding walls.
+    const spawnPoints = [
+      { x: 7.5, y: 5.5 }, { x: 8.5, y: 5.5 }, { x: 9.5, y: 5.5 },
+      { x: 10.5, y: 5.5 }, { x: 7.5, y: 7.5 }, { x: 8.5, y: 7.5 },
+      { x: 10.5, y: 7.5 }, { x: 11.5, y: 7.5 }
+    ];
+    const spawn = spawnPoints
+      .map(point => ({ ...point, crowd: [...room.players.values()].filter(other =>
+        Math.hypot(other.x - point.x, other.y - point.y) < 1.1).length }))
+      .sort((a, b) => a.crowd - b.crowd)[0];
     const player = {
       id: socket.id, name: cleanName(payload.name),
-      x: 2.5 + Math.random() * 2, y: 2.5 + Math.random() * 2,
-      angle: Math.random() * Math.PI * 2, score: 0, cosmetics: {}
+      x: spawn.x, y: spawn.y, angle: -Math.PI / 2, score: 0, cosmetics: {}
     };
     room.players.set(socket.id, player);
     socket.join(room.code);
     socket.data.roomCode = room.code;
-    reply({ ok: true, code: room.code, playerId: socket.id });
+    reply({ ok: true, code: room.code, playerId: socket.id, player: {
+      x: player.x, y: player.y, angle: player.angle
+    } });
     broadcastRoom(room.code);
   });
 
