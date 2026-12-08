@@ -23,6 +23,23 @@ label{color:#e2e9ff;font-weight:750}.row{display:flex;gap:10px;flex-wrap:wrap}.r
 #overlay{position:absolute;inset:0;background:#05020dcc;display:none;place-items:center;padding:15px;pointer-events:auto;backdrop-filter:blur(8px)}#overlay .panel{max-height:90vh;overflow:auto}.gamebtn{margin:5px}.sequence{font-size:28px;letter-spacing:8px;color:var(--gold);min-height:42px}
 #touch{position:absolute;bottom:90px;left:12px;display:none;gap:6px;pointer-events:auto}#touch button{padding:13px;background:#24294dcc}
 @media(max-width:700px){#touch{display:flex}.top-right{max-width:145px}.hudbox{font-size:11px}.bottom{width:90%;font-size:12px}}
+
+#socialToggle{position:absolute;right:18px;bottom:18px;pointer-events:auto;z-index:4}
+#socialPanel{position:absolute;right:18px;bottom:76px;width:min(370px,calc(100vw - 28px));height:min(510px,72vh);display:none;flex-direction:column;gap:8px;padding:12px;background:linear-gradient(150deg,#17152ff5,#090d20f5);border:1px solid #9d8bff99;border-radius:18px;box-shadow:0 18px 60px #000b,0 0 25px #927aff33;backdrop-filter:blur(18px);pointer-events:auto;z-index:5}
+#socialPanel.open{display:flex}
+#socialHeader{display:flex;justify-content:space-between;align-items:center;font-weight:900}
+#chatMessages{flex:1;min-height:90px;overflow:auto;background:#050916aa;border:1px solid #ffffff20;border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:8px}
+.chatMsg{font-size:13px;line-height:1.4;overflow-wrap:anywhere;padding:7px 9px;background:#ffffff0b;border-radius:10px}
+.chatMsg strong{color:#9ff5f1;margin-right:6px}
+.chatMsg img{display:block;max-width:100%;max-height:180px;object-fit:contain;border-radius:9px;margin-top:6px}
+#chatCompose{display:flex;gap:6px}
+#chatInput{min-width:0;flex:1;background:#080e20;color:#fff;border:1px solid #8b91c766;border-radius:10px;padding:10px}
+#emoteRow{display:flex;gap:6px;flex-wrap:wrap}
+#emoteRow button{padding:7px 10px;font-size:19px}
+#imageReview{display:none;max-height:100px;overflow:auto;border:1px solid #f5d58a66;border-radius:9px;padding:6px;font-size:12px}
+#imageReview button{padding:5px 8px;margin:3px}
+#socialHint{font-size:11px;color:#b9c5df}
+@media(max-width:700px){#socialPanel{right:8px;bottom:70px;width:calc(100vw - 16px)}#socialToggle{right:10px;bottom:10px}}
 </style></head>
 <body>
 <div id="lobby"><div class="panel">
@@ -37,7 +54,24 @@ label{color:#e2e9ff;font-weight:750}.row{display:flex;gap:10px;flex-wrap:wrap}.r
 <div class="hudbox top-left" id="roomLabel">ROOM —</div><div class="hudbox top-right" id="players">Players: 1</div>
 <div class="cross">+</div><div class="hudbox bottom">WASD move · E play cabinet · Click = spectral orb · Find the glowing cabinets</div>
 <div id="notice"></div><div id="touch"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div>
-<div id="overlay"><div class="panel" id="miniPanel"></div></div></div></div>
+<div id="overlay"><div class="panel" id="miniPanel"></div></div>
+<button id="socialToggle" type="button">💬 Social</button>
+<section id="socialPanel" aria-label="Room chat">
+  <div id="socialHeader"><span>💬 ROOM CHAT</span><button id="closeSocial" type="button">✕</button></div>
+  <div id="chatMessages" aria-live="polite"><div class="socialMsg">Welcome! Keep chat friendly.</div></div>
+  <div id="imageReview"></div>
+  <div id="emoteRow">
+    <button type="button" data-emote="👋" title="Wave">👋</button>
+    <button type="button" data-emote="👻" title="Ghost">👻</button>
+    <button type="button" data-emote="😂" title="Laugh">😂</button>
+    <button type="button" data-emote="🎉" title="Celebrate">🎉</button>
+    <button type="button" data-emote="💖" title="Heart">💖</button>
+    <button type="button" data-emote="🤪" title="Silly">🤪</button>
+  </div>
+  <div id="chatCompose"><input id="chatInput" maxlength="400" placeholder="Message… or paste an image" autocomplete="off"><button id="sendChat" type="button">Send</button></div>
+  <div id="socialHint">Paste an image with Ctrl+V. Images appear only after the room host approves them. Typing 67 sends a harmless silly-face emote.</div>
+</section>
+</div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -88,8 +122,56 @@ $("create").onclick=()=>join({name:$("name").value});
 $("private").onclick=()=>join({name:$("name").value,private:true});
 $("join").onclick=()=>join({name:$("name").value,code:$("roomCode").value});
 socket.on("connect",()=>socket.emit("list-rooms"));
+
+let roomHostId="",chatImageDraft=null;
+const safeEmotes=["👋","👻","😂","🎉","💖","🤪"];
+function addChatMessage(m){
+ const box=$("chatMessages"),row=document.createElement("div");row.className="chatMsg";
+ const who=document.createElement("strong");who.textContent=(m.name||"Player")+":";
+ row.append(who);
+ if(m.kind==="emote"){const e=document.createElement("span");e.textContent=m.emote||"👋";e.style.fontSize="25px";row.append(e)}
+ else if(m.text){const t=document.createElement("span");t.textContent=m.text;row.append(t)}
+ if(m.image){const im=document.createElement("img");im.src=m.image;im.alt="Shared room image";im.loading="lazy";row.append(im)}
+ box.append(row);while(box.children.length>100)box.firstChild.remove();box.scrollTop=box.scrollHeight;
+}
+function sendChatText(){
+ const input=$("chatInput"),value=input.value.trim();if(!value)return;
+ if(value==="67"){socket.emit("room-emote",{emote:"🤪"});input.value="";return}
+ socket.emit("room-chat",{text:value});input.value="";
+}
+function sendChatEmote(emote){if(safeEmotes.includes(emote))socket.emit("room-emote",{emote})}
+$("socialToggle").addEventListener("click",()=>{$("socialPanel").classList.toggle("open");if($("socialPanel").classList.contains("open"))$("chatInput").focus()});
+$("closeSocial").addEventListener("click",()=>$("socialPanel").classList.remove("open"));
+$("sendChat").addEventListener("click",sendChatText);
+$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendChatText()}});
+$("chatInput").addEventListener("paste",e=>{
+ const items=[...(e.clipboardData?.items||[])],item=items.find(i=>i.type.startsWith("image/"));
+ if(!item)return;
+ e.preventDefault();
+ const file=item.getAsFile();if(!file)return;
+ if(!["image/png","image/jpeg","image/webp"].includes(file.type)){showNotice("Use a PNG, JPG, or WebP image.");return}
+ if(file.size>300*1024){showNotice("Images must be 300 KB or smaller.");return}
+ const reader=new FileReader();reader.onload=()=>{chatImageDraft=String(reader.result||"");socket.emit("room-image-submit",{image:chatImageDraft})};reader.readAsDataURL(file);
+});
+$("emoteRow").querySelectorAll("[data-emote]").forEach(b=>b.addEventListener("click",()=>sendChatEmote(b.dataset.emote)));
+socket.on("room-chat-message",addChatMessage);
+socket.on("room-chat-history",items=>{ $("chatMessages").innerHTML="";items.forEach(addChatMessage); });
+socket.on("room-image-review",pending=>{
+ const review=$("imageReview");review.innerHTML="";review.style.display=pending.length?"block":"none";
+ if(!pending.length)return;
+ const label=document.createElement("div");label.textContent="Image review (host only)";review.append(label);
+ pending.forEach(item=>{
+  const line=document.createElement("div");line.textContent=item.name+" shared an image. ";
+  const approve=document.createElement("button");approve.textContent="Approve";approve.onclick=()=>socket.emit("room-image-moderate",{id:item.id,approve:true});
+  const reject=document.createElement("button");reject.textContent="Reject";reject.onclick=()=>socket.emit("room-image-moderate",{id:item.id,approve:false});
+  line.append(approve,reject);review.append(line);
+ });
+});
+socket.on("room-image-pending",()=>showNotice("Image sent to the room host for review."));
+socket.on("room-image-result",r=>showNotice(r.ok?"Image approved.":"Image rejected."));
+
 socket.on("rooms-list",list=>{$("rooms").innerHTML="";if(!list.length){$("rooms").textContent="No public rooms yet — create one!";return}list.forEach(r=>{let el=document.createElement("div");el.className="room";let t=document.createElement("span");t.textContent=r.host+" · "+r.count+"/20";let b=document.createElement("button");b.textContent="Join "+r.code;b.onclick=()=>join({name:$("name").value,code:r.code});el.append(t,b);$("rooms").append(el)})});
-socket.on("room-state",state=>{players=new Map(state.players.map(p=>[p.id,p]));const me=players.get(playerId);if(me)syncCosmeticState(me);$("players").textContent="Players: "+state.players.length+"/20\n"+state.players.map(p=>p.name+(p.id===playerId?" (you)":"")).join("\n");});
+socket.on("room-state",state=>{roomHostId=state.hostId;players=new Map(state.players.map(p=>[p.id,p]));const me=players.get(playerId);if(me)syncCosmeticState(me);$("players").textContent="Players: "+state.players.length+"/20\n"+state.players.map(p=>p.name+(p.id===playerId?" (you)":"")).join("\n");});
 socket.on("player-moved",p=>{let old=players.get(p.id);if(old)players.set(p.id,{...old,...p})});
 socket.on("ghost-orb",o=>{effects.push({x:o.x,y:o.y,angle:o.angle,life:1,other:true})});
 document.addEventListener("pointerlockchange",()=>locked=document.pointerLockElement===canvas);
