@@ -272,50 +272,67 @@ function makePrizeShop(){
 const shopMesh=makePrizeShop();
 function makeAvatar(cos={}){
  const g=new THREE.Group();
- const skin=mat(0xe8bd9c,.62,0),shirt=mat(cos.suit?0x172033:0x3d8395,.52,.12),pants=mat(0x111a2d,.68,.08),shoe=mat(0x070b15,.5,.18),trim=mat(cos.suit?0xd4d9e8:0x8be9ef,.4,.22);
- // Main body: pelvis, torso, neck and a shaped head.
- const torso=addBox(g,.58,.68,.34,shirt,0,1.18,0);
- const pelvis=addBox(g,.43,.25,.32,pants,0,.78,0);
- const neck=new THREE.Mesh(new THREE.CylinderGeometry(.085,.1,.16,12),skin);neck.position.y=1.59;g.add(neck);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.245,24,18),skin);head.position.y=1.78;head.castShadow=true;g.add(head);
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.252,20,14,0,Math.PI*2,0,Math.PI*.52),mat(0x202034));hair.position.y=1.82;g.add(hair);
- const eyeMat=mat(0x11172a,.3,0),eyes=[];
+ const skin=mat(0xe9b99a,.72),skinShade=mat(0xc98d75,.78),shirt=mat(cos.suit?0x18243a:0x347d91,.48,.08),shirtLight=mat(cos.suit?0x52627b:0x6ed1d0,.4,.16),pants=mat(cos.suit?0x101827:0x252b43,.72,.04),shoe=mat(0x101321,.42,.18),sole=mat(0x68718b,.5,.12),hairMat=mat(0x29243a,.84),hairLight=mat(0x554267,.72),eyeWhite=mat(0xfff5e9,.3),iris=mat(0x3d9eb2,.28),pupil=mat(0x10182a,.2),mouthMat=mat(0x824b56,.8),gold=mat(0xffd27a,.3,.55),trim=cos.suit?gold:shirtLight;
+ const sphere=(parent,material,x,y,z,sx,sy,sz,seg=20)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(12,Math.floor(seg*.7))),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m};
+ const capsule=(parent,material,r,length,x,y,z)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,length,6,14),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+ const torso=new THREE.Group();torso.position.y=1.16;g.add(torso);
+ capsule(torso,shirt,.285,.48,0,0,0);
+ sphere(torso,shirt,0,-.22,0,.245,.19,.19);
+ const pelvis=addBox(g,.39,.25,.31,pants,0,.76,0);
+ const neck=capsule(g,skin,.09,.12,0,1.52,0);
+ const headGroup=new THREE.Group();headGroup.position.set(0,1.78,0);g.add(headGroup);
+ sphere(headGroup,skin,0,0,0,.255,.29,.235,28);
  for(const side of [-1,1]){
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),eyeMat);eye.position.set(side*.085,1.79,-.218);g.add(eye);eyes.push(eye);
+  sphere(headGroup,skinShade,side*.253,-.015,0,.055,.085,.055,14);
+  sphere(headGroup,skin,side*.205,-.075,-.045,.075,.065,.045,14);
+  sphere(headGroup,eyeWhite,side*.09,.045,-.204,.052,.064,.025,16);
+  sphere(headGroup,iris,side*.09,.045,-.226,.027,.037,.012,14);
+  sphere(headGroup,pupil,side*.09,.045,-.236,.014,.023,.008,12);
+  const brow=addBox(headGroup,.105,.025,.035,hairMat,side*.09,.132,-.207);brow.rotation.z=side*.12;
  }
- const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),skin);nose.scale.set(.7,1,.7);nose.position.set(0,1.735,-.24);g.add(nose);
- const belt=addBox(g,.45,.07,.35,trim,0,.88,-.005);
+ sphere(headGroup,skin,0,-.015,-.238,.038,.055,.045,16);
+ addBox(headGroup,.09,.018,.018,mouthMat,0,-.13,-.222);
+ sphere(headGroup,hairMat,0,.19,.015,.265,.15,.245,24);
+ sphere(headGroup,hairMat,-.19,.075,.015,.075,.19,.12,16);
+ sphere(headGroup,hairMat,.19,.075,.015,.075,.19,.12,16);
+ const fringe=sphere(headGroup,hairLight,0,.105,-.195,.16,.075,.065,18);fringe.rotation.z=-.08;
+ const collar=addBox(torso,.19,.09,.08,trim,0,.235,-.205);
+ addBox(torso,.035,.43,.018,trim,-.19,.005,-.258);
+ addBox(torso,.035,.43,.018,trim,.19,.005,-.258);
+ for(let i=0;i<3;i++)sphere(torso,gold,.055,.11-i*.11,-.276,.018,.018,.012,10);
  const arms=[],legs=[];
  for(const side of [-1,1]){
-  const shoulder=new THREE.Group();shoulder.position.set(side*.34,1.45,0);g.add(shoulder);
-  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.32,5,12),shirt);upper.position.y=-.22;upper.castShadow=true;shoulder.add(upper);
-  const elbow=new THREE.Group();elbow.position.y=-.43;shoulder.add(elbow);
-  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.27,5,12),skin);forearm.position.y=-.17;forearm.castShadow=true;elbow.add(forearm);
-  const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),skin);hand.position.y=-.36;elbow.add(hand);
+  const shoulder=new THREE.Group();shoulder.position.set(side*.31,1.39,0);g.add(shoulder);
+  sphere(shoulder,shirt,0,-.045,0,.145,.15,.145,18);
+  capsule(shoulder,shirt,.105,.25,0,-.19,0);
+  addBox(shoulder,.19,.07,.19,trim,0,-.34,0);
+  const elbow=new THREE.Group();elbow.position.y=-.36;shoulder.add(elbow);
+  capsule(elbow,skin,.078,.22,0,-.13,0);
+  sphere(elbow,skin,0,-.29,-.005,.09,.075,.08,14);
+  for(let f=0;f<4;f++)capsule(elbow,skin,.018,.055,(f-1.5)*.035,-.35,-.025);
+  capsule(elbow,skin,.02,.045,side*.075,-.29,-.015);
   arms.push({shoulder,elbow,side});
-  const hip=new THREE.Group();hip.position.set(side*.16,.7,0);g.add(hip);
-  const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.125,.34,5,12),pants);thigh.position.y=-.22;thigh.castShadow=true;hip.add(thigh);
-  const knee=new THREE.Group();knee.position.y=-.43;hip.add(knee);
-  const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.32,5,12),pants);shin.position.y=-.18;shin.castShadow=true;knee.add(shin);
-  const boot=addBox(knee,.23,.14,.38,shoe,0,-.39,-.055);
+  const hip=new THREE.Group();hip.position.set(side*.13,.72,0);g.add(hip);
+  capsule(hip,pants,.115,.31,0,-.2,0);
+  const knee=new THREE.Group();knee.position.y=-.39;hip.add(knee);
+  capsule(knee,pants,.085,.28,0,-.15,0);
+  sphere(knee,shoe,0,-.34,-.075,.125,.075,.2,16);
+  sphere(knee,sole,0,-.39,-.075,.13,.025,.205,14);
   legs.push({hip,knee,side});
  }
- // Chest badge and seams give the torso a readable front and silhouette.
- addBox(g,.11,.17,.025,trim,0,1.27,-.185);
- for(const side of [-1,1])addBox(g,.025,.4,.018,trim,side*.245,1.19,-.18);
- const headParts=[head,hair,neck,...eyes,nose];
- let bowl=null,halo=null;
+ addBox(g,.42,.055,.34,trim,0,.875,0);
+ const headParts=[headGroup,neck];
  if(cos.fishbowl){
-  bowl=new THREE.Mesh(new THREE.SphereGeometry(.36,28,20),new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.2,roughness:.06,metalness:.04,clearcoat:1,side:THREE.DoubleSide}));
+  const bowl=new THREE.Mesh(new THREE.SphereGeometry(.36,28,20),new THREE.MeshPhysicalMaterial({color:0x8defff,transparent:true,opacity:.2,roughness:.06,metalness:.04,clearcoat:1,side:THREE.DoubleSide}));
   bowl.position.y=1.79;g.add(bowl);
   const water=new THREE.Mesh(new THREE.SphereGeometry(.285,20,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x47bde0,transparent:true,opacity:.2,side:THREE.DoubleSide}));
   water.position.y=1.78;g.add(water);
-  const fish=new THREE.Mesh(new THREE.SphereGeometry(.065,14,10),mat(0xffc65d));fish.scale.set(1.35,.68,.72);fish.position.set(.08,1.78,-.05);g.add(fish);
+  const fish=sphere(g,mat(0xffc65d),.08,1.78,-.05,.09,.055,.065,14);
   const tail=new THREE.Mesh(new THREE.ConeGeometry(.065,.11,3),mat(0xff9c56));tail.position.set(-.02,1.78,-.05);tail.rotation.z=Math.PI/2;g.add(tail);
   headParts.push(bowl,water,fish,tail);
  }
- if(cos.star){halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,32),neon(0xffdf80));halo.position.y=2.18;halo.rotation.x=Math.PI/2;g.add(halo);headParts.push(halo)}
- g.userData={arms,legs,headParts,torso,baseTorsoY:1.18};
+ if(cos.star){const halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,32),neon(0xffdf80));halo.position.y=2.18;halo.rotation.x=Math.PI/2;g.add(halo);headParts.push(halo)}
+ g.userData={arms,legs,headParts,torso,baseTorsoY:1.16};
  return g;
 }
 const avatarObjects=new Map();
